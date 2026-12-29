@@ -391,3 +391,22 @@
 .mvp-levels .slot {
   text-align: left;
 }
+
+.is-mvp .topbar-inner {
+  align-items: center;
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
+}
+
+.is-mvp #nav,
+.is-mvp #nav .account {
+  display: flex;
+  align-items: center;
+}
+
+.is-mvp #nav .btn {
+  align-self: center;
+  height: auto;
+  min-height: 40px;
+  padding: 8px 14px;
+}
