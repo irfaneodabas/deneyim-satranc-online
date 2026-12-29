@@ -410,3 +410,14 @@
   min-height: 40px;
   padding: 8px 14px;
 }
+
+.mvp-levels .slot,
+.mvp-levels .slot span {
+  justify-content: flex-start;
+  width: 100%;
+  text-align: left;
+}
+
+.mvp-levels .slot span {
+  padding-left: var(--space-3);
+}
