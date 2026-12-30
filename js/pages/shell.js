@@ -410,7 +410,7 @@ globalThis.App.shell = (function () {
       "<ul class=\"contact\">" +
       "<li>Telefon: <a href=\"" + c.phoneHref + "\">" + ui.esc(c.phone) + "</a></li>" +
       "<li>WhatsApp: <a href=\"" + c.whatsappHref + "\" target=\"_blank\" rel=\"noopener\">" + ui.esc(c.whatsapp) + "</a></li>" +
-      "</ul></div><p class=\"footer-note\">Taslak: başvurular henüz kaydedilmiyor, yalnız bu tarayıcıda duruyor.</p>";
+      "</ul></div>" + (App.data.applyEndpoint ? "" : "<p class=\"footer-note\">Taslak: başvurular henüz kaydedilmiyor, yalnız bu tarayıcıda duruyor.</p>");
   }
 
   function renderMvp(route) {

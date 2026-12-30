@@ -22,6 +22,6 @@ globalThis.App.router.register({
         "<h2>Ne kadar saklıyoruz?</h2><p>Kayıt olmazsanız başvurunuzu 6 ay içinde sileriz. İsterseniz daha önce sileriz.</p>" +
         "<h2>Haklarınız</h2><p>Verinize erişmeyi, düzeltilmesini ya da silinmesini isteyebilirsiniz. Kulübe e-postayla yazın: " + ui.esc(club.contact.email) + ".</p>",
       ) +
-      ui.notice("Taslak: başvurular henüz kaydedilmiyor, yalnız bu tarayıcıda duruyor.", "info");
+      (App.data.applyEndpoint ? "" : ui.notice("Taslak: başvurular henüz kaydedilmiyor, yalnız bu tarayıcıda duruyor.", "info"));
   },
 });

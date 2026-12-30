@@ -303,7 +303,7 @@ globalThis.App.data = (function () {
     firstMonthGoal: "Ay sonunda bütün taşları kendi başına doğru oynatır.",
   };
 
-  const applyEndpoint = "";
+  const applyEndpoint = "https://script.google.com/macros/s/AKfycbwV8h7ubShzl_awQbiR0TpSidMKrsqmvVVEsv30zbnv2fs7dHgNa0Q8X4dd9eYcOjgoYQ/exec";
 
   return { SCHEMA, club, levels, areas, quiz, courses, piyon, shop, piyonQuota, seed, firstGroup, applyEndpoint };
 })();
