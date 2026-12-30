@@ -1,0 +1,28 @@
+.step { position: relative; }
+.fx-pawn { display: inline-block; margin-left: 6px; color: var(--red); font-size: 20px; line-height: 1; }
+.fx-path { position: relative; }
+.fx-path::after { content: ''; display: block; height: 2px; width: 100%; background: linear-gradient(90deg, var(--red), var(--line)); transform-origin: left; }
+@media (prefers-reduced-motion: no-preference) {
+  .fx-path-in::after { animation: fx-line 600ms ease-out both; }
+  .fx-success { animation: fx-success 440ms ease-out both; }
+  .plan-choice.is-on, .slot:has(input:checked) { animation: fx-select 360ms ease-out; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 140ms; }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .course-card { transition: border-color 120ms ease; }
+  .course-card:hover { border-color: var(--ink-soft); }
+}
+.course-card:focus-within { outline: 2px solid var(--ink); outline-offset: 3px; }
+.plan-choice.is-on, .slot:has(input:checked) { border-color: var(--green); box-shadow: 0 0 0 1px var(--green); }
+@keyframes fx-line { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes fx-success { 0% { transform: scale(.96); } 55% { transform: scale(1.04); } 100% { transform: scale(1); } }
+@keyframes fx-select { 50% { box-shadow: 0 0 0 4px var(--green-soft); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+@media (min-width: 900px) {
+  .home-hero { grid-template-columns: 1.25fr 1fr; }
+  .home-hero-art { display: block; min-width: 0; align-self: center; }
+}
+
+h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
