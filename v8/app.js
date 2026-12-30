@@ -817,8 +817,8 @@ globalThis.App.rules = (function () {
   const LESSONS_PER_MONTH = 4;
 
   function curriculumGaps(data) {
-    if (!data.curriculum.approved) return [];
     const plan = data.curriculumPlan;
+    if (!plan.open) return [];
     const missing = data.groupLevels.filter((level) => {
       const outcomes = plan.outcomes[level.id] || [];
       return PLAN_MONTHS.some((months, index) => !outcomes[index] || outcomes[index].months !== months || !outcomes[index].text);
@@ -2371,7 +2371,8 @@ globalThis.App.data = (function () {
   };
 
   const curriculum = {
-    approved: false,
+    approved: true,
+    quizApproved: false,
     stages: [
       { title: "Oyunu öğrenir", learns: "Taşlar, kurallar, taşını korumak, oyunu kazanarak bitirmek", goal: "Baştan sona yardımsız oyun oynar" },
       { title: "Fırsatı görür", learns: "Rakibin açığından taş kazanmak, iki hamlede mat", goal: "İlk turnuvasına hazır olur" },
@@ -2409,7 +2410,7 @@ globalThis.App.data = (function () {
 
   const packages = {
     open: false,
-    privatePriceApproved: false,
+    privatePriceApproved: true,
     months: [1, 3, 6, 12],
     art: { 1: "piyon", 3: "tay", 6: "kale", 12: "vezir" },
   };
@@ -2417,6 +2418,7 @@ globalThis.App.data = (function () {
   const privateLesson = { open: true };
 
   const curriculumPlan = {
+    open: false,
     chapters: [
       { no: 1, months: 2, lessons: ["Tahta, kareler, taşların adı", "Piyon ve terfi", "Kale", "Fil", "Vezir", "At", "Şah ve tam diziliş", "Hepsi birlikte, tekrar ve kontrol"], example: { fen: "k7/8/8/3pp3/4P3/8/8/7K w - - 0 1", question: "Beyaz piyon hangi taşı alabilir?", answer: "d5'teki piyonu (exd5). e5 önünde durur, onu alamaz." } },
       { no: 2, months: 1, lessons: ["Tehdit ve bedava taş", "Kaç, koru, araya gir, al", "Taşların değeri", "Kârlı ve zararlı değişim"], example: { fen: "r5k1/5ppp/3p4/2b4n/8/4B3/PPP2PPP/3Q2K1 w - - 0 1", question: "Hangi siyah taş bedava? Hangisi korumalı?", answer: "h5'teki at bedava (Vxh5). c5'teki fili d6 piyonu koruyor." } },
@@ -3193,8 +3195,8 @@ globalThis.App.ui = (function () {
     return approved ? "" : "<strong class=\"sample-stamp\" data-test=\"temsili\">Temsili</strong>";
   }
 
-  function sampleHead(heading) {
-    if (globalThis.App.data.curriculum.approved) return heading;
+  function sampleHead(heading, approved) {
+    if (approved) return heading;
     return "<div class=\"sample-head\">" + heading + "<p class=\"sample-mark\">" + sampleStamp(false) + " <span>Fatih Hoca'yla netleşecek</span></p></div>";
   }
 
@@ -7303,7 +7305,7 @@ globalThis.App.levelUi = (function () {
     const options = question.options.map((option) =>
       "<label class=\"slot\"><input type=\"radio\" name=\"answer\" value=\"" + ui.esc(option[0]) + "\"" + (answers[question.id] === option[0] ? " checked" : "") + "><span>" + ui.esc(option[1]) + "</span></label>").join("");
     main.setAttribute("data-state", child ? "seviye:soru" : "seviye:veli");
-    main.innerHTML = "<header class=\"page-head mvp-head" + (question.fen ? " quiz-head-hidden" : "") + "\">" + (at === 0 ? ui.sampleHead("<h1>Seviye testi</h1>") : "<h1>Seviye testi</h1>") + "</header>" +
+    main.innerHTML = "<header class=\"page-head mvp-head" + (question.fen ? " quiz-head-hidden" : "") + "\">" + (at === 0 ? ui.sampleHead("<h1>Seviye testi</h1>", App.data.curriculum.quizApproved) : "<h1>Seviye testi</h1>") + "</header>" +
       "<div class=\"level-bar\" data-test=\"seviye-cubuk\" role=\"progressbar\" aria-label=\"Test ilerlemesi\" aria-valuemin=\"0\" aria-valuemax=\"100\" aria-valuenow=\"" + percent + "\"><span style=\"width:" + Math.min(shownPercent, percent) + "%\"></span></div>" +
       "<p class=\"level-counter\" data-test=\"seviye-sayac\">Soru " + (at + 1) + (child ? " · soruyu siz okuyun, çocuğunuz tahtaya bakıp söylesin" : "") + "</p>" +
       "<form id=\"level-form\" class=\"quiz\" novalidate><fieldset class=\"quiz-question\"><legend>" + ui.esc(question.text) + "</legend>" + (question.fen ? App.board.board(question.fen) : "") + "<div class=\"quiz-options\">" + options + "</div></fieldset>" +
@@ -8964,7 +8966,7 @@ globalThis.App.router.register({
     const steps = plan.steps.map((step, index) =>
       "<li><i aria-hidden=\"true\">" + (index + 1) + "</i><strong>" + ui.esc(step.title) + "</strong><span>" + ui.esc(step.text) + "</span></li>").join("");
     const top = stages + "<h2 class=\"plan-title\">Nasıl ilerler?</h2><ol class=\"plan-steps\" data-test=\"mufredat-adim\">" + steps + "</ol>";
-    if (plan.approved) {
+    if (App.data.curriculumPlan.open) {
       App.planUi.render(main, top);
       return;
     }
@@ -8979,7 +8981,7 @@ globalThis.App.router.register({
         ui.button("Saatleri gör", { href: "#dersler", kind: "ghost", "data-offer": offer.id, "aria-label": "Saatleri gör: " + offer.name }) + "</li>";
     }).join("");
     main.setAttribute("data-state", "mufredat");
-    main.innerHTML = "<header class=\"page-head mvp-head plan-head\">" + ui.sampleHead("<h1>Müfredat</h1>") + "<p class=\"lead\">Her çocuk kendi seviyesinden başlar.</p></header>" +
+    main.innerHTML = "<header class=\"page-head mvp-head plan-head\">" + ui.sampleHead("<h1>Müfredat</h1>", plan.approved) + "<p class=\"lead\">Her çocuk kendi seviyesinden başlar.</p></header>" +
       top +
       "<h2 class=\"plan-title\">Çocuğunuz nereden başlar?</h2><p class=\"plan-lead\">Üç başlama noktası var. Hepsi aynı müfredatta ilerler.</p><ul class=\"plan-levels\">" + levels + "</ul>" +
       "<p class=\"plan-pace\">Süre çocuğa göre değişir.</p>" +
@@ -8997,7 +8999,7 @@ globalThis.App = globalThis.App || {};
 
   function month(group) {
     const ui = App.ui;
-    return "<section class=\"card\" data-test=\"ilk-ay\">" + ui.sampleHead("<h2>Yeni başlayan ilk ayda ne öğrenir?</h2>") + "<ol class=\"mvp-weeks\">" +
+    return "<section class=\"card\" data-test=\"ilk-ay\">" + ui.sampleHead("<h2>Yeni başlayan ilk ayda ne öğrenir?</h2>", App.data.curriculum.approved) + "<ol class=\"mvp-weeks\">" +
       group.firstMonth.map((topic, index) => "<li><span>" + (index + 1) + ". hafta</span><strong>" + ui.esc(topic) + "</strong></li>").join("") + "</ol>" +
       "<p class=\"mvp-goal\">" + ui.esc(group.firstMonthGoal) + "</p><p><a class=\"mvp-more\" href=\"#mufredat\">Müfredatın tamamını gör</a></p></section>";
   }
