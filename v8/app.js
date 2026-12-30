@@ -949,6 +949,14 @@ globalThis.App.rules = (function () {
     return Object.assign(file, { missing: [...new Set(missing)] });
   }
 
+  function trustLines(club) {
+    return (club.trust || []).map((line) => (typeof line === "string" ? line : line.approved ? line.text : line.until)).filter(Boolean);
+  }
+
+  function coachHasDetail(coach) {
+    return Boolean(coach.levels || coach.line || (coach.wins || []).filter(Boolean).length || coach.education);
+  }
+
   function draftList(data) {
     const home = data.home || {};
     const club = data.club || {};
@@ -1933,6 +1941,8 @@ globalThis.App.rules = (function () {
     firstStart,
     draftList,
     coachFile,
+    coachHasDetail,
+    trustLines,
     shortName,
     proof,
     pickSlot,
@@ -2022,7 +2032,7 @@ globalThis.App.data = (function () {
     trust: [
       "Gençlik ve Spor Bakanlığı tesis ruhsatı",
       "Satranç Federasyonu faaliyet belgesi",
-      "Milli Takım antrenörü ve 4 usta unvanlı antrenör",
+      { text: "Milli Takım antrenörü ve 4 usta unvanlı antrenör", until: "Milli Takım antrenörü", approved: false },
       "Birinci Lig'de takım",
       "12 ve 18 yaş altında Bursa şampiyonlukları",
     ],
@@ -2246,7 +2256,7 @@ globalThis.App.data = (function () {
     lead: "Dersten sonra evde satranç.",
     about: "Deneyim Satranç ekibinin hazırladığı satranç oyununu deneyin.",
     hero: "img/piyon/karakter/piyon.png",
-    tags: ["Erken erişim", "Kısıtlı kontenjan"],
+    tags: ["Erken erişim"],
     shot: { src: "media/piyon.jpg", alt: "Piyon oyunundan görüntü: taç takmış Piyon karakteri satranç tahtasında" },
     highlights: ["Yapay zekâ destekli bölümler", "Öğrenimi takip edin", "Öğrenmeyi eğlenceli hale getirin"],
     appStoreHref: "",
@@ -2281,18 +2291,14 @@ globalThis.App.data = (function () {
   ];
 
   const quiz = [
-    { id: "yas", step: "veli", text: "Çocuğunuz kaç yaşında?", options: [["5-6", "5-6 yaş"], ["7-9", "7-9 yaş"], ["10-12", "10-12 yaş"], ["13+", "13 yaş ve üstü"]] },
-    { id: "oyun", step: "veli", text: "Çocuğunuz satranç oynuyor mu?", options: [["hic", "Hiç oynamadı"], ["biraz", "Kuralları biliyor, ara sıra oynuyor"], ["kulup", "Düzenli oynuyor (kulüp ya da online)"]] },
-    { id: "b1", step: "baslangic", area: "taktik", text: "Şaha saldırı var ve şah hiçbir yolla kurtulamıyor. Buna ne denir?", options: [["a", "Pat"], ["b", "Mat"], ["c", "Rok"], ["d", "Terfi"]], answer: "b" },
-    { id: "b2", step: "baslangic", area: "acilis", text: "Bir piyon ilk hamlesinde en çok kaç kare ilerleyebilir?", options: [["a", "Bir"], ["b", "İki"], ["c", "Üç"], ["d", "İstediği kadar"]], answer: "b" },
-    { id: "b3", step: "baslangic", area: "oyunsonu", text: "Piyon son sıraya ulaşınca ne olur?", options: [["a", "Oyundan çıkar"], ["b", "Geri döner"], ["c", "Vezir, kale, fil ya da ata dönüşür"], ["d", "Şah olur"]], answer: "c" },
-    { id: "b4", step: "baslangic", area: "hesaplama", text: "Yaygın sayımla vezir kaç piyon değerindedir?", options: [["a", "3"], ["b", "9"], ["c", "5"], ["d", "1"]], answer: "b" },
-    { id: "o1", step: "orta", area: "taktik", text: "Bir taş aynı anda rakibin iki taşına saldırıyor. Bu motifin adı ne?", options: [["a", "Çatal"], ["b", "Rok"], ["c", "Terfi"], ["d", "Pat"]], answer: "a" },
-    { id: "o2", step: "orta", area: "acilis", text: "Açılışta ilk hedeflerden hangisi doğrudur?", options: [["a", "Veziri erkenden oyuna sokmak"], ["b", "Merkezi piyon ve taşlarla tutmak"], ["c", "Kale piyonlarını sürmek"], ["d", "Şahı ortada bırakmak"]], answer: "b" },
-    { id: "o3", step: "orta", area: "hesaplama", text: "Hamle yapmadan önce rakibin en iyi cevabını düşünmeye ne denir?", options: [["a", "Hesap yapmak"], ["b", "Rok yapmak"], ["c", "Pat etmek"], ["d", "Gelişim"]], answer: "a" },
-    { id: "i1", step: "ileri", area: "taktik", text: "Arkasındaki daha değerli taşı koruduğu için kaçamayan taşın durumu nedir?", options: [["a", "Çatal"], ["b", "Terfi"], ["c", "Geçerken alma"], ["d", "Açmaz"]], answer: "d" },
-    { id: "i2", step: "ileri", area: "oyunsonu", text: "Taşlar azalınca, oyunsonunda şah nasıl kullanılır?", options: [["a", "Köşede saklanır"], ["b", "Etkin bir taş gibi merkeze gelir"], ["c", "Hiç oynatılmaz"], ["d", "Yalnız rok için kullanılır"]], answer: "b" },
-    { id: "i3", step: "ileri", area: "hesaplama", text: "Hesap yaparken önce hangi hamlelere bakılır?", options: [["a", "En uzaktaki piyon hamlelerine"], ["b", "Şah çeken, taş alan ve tehdit eden hamlelere"], ["c", "Geri çekilen hamlelere"], ["d", "Kale piyonu hamlelerine"]], answer: "b" },
+    { id: "yas", step: "veli", text: "Çocuğunuz kaç yaşında?", options: [["5-7", "5-7 yaş"], ["8-10", "8-10 yaş"], ["11+", "11 yaş ve üstü"]] },
+    { id: "oyun", step: "veli", text: "Çocuğunuz satrançta nerede?", options: [["hic", "Hiç oynamadı"], ["biraz", "Taşların nasıl gittiğini biliyor"], ["kulup", "Baştan sona oyun oynuyor"]] },
+    { id: "b1", step: "baslangic", area: "taktik", text: "Beyaz at hangi siyah taşı alabilir?", fen: "7k/8/3br3/3p4/3N4/8/8/7K w - - 0 1", options: [["a", "Kale"], ["b", "Fil"], ["c", "Piyon"], ["d", "Hiçbiri"]], answer: "a" },
+    { id: "b2", step: "baslangic", area: "taktik", text: "Beyaz fil hangi siyah taşı alabilir?", fen: "7k/2r5/8/4p1n1/8/8/8/2B4K w - - 0 1", options: [["a", "Kale"], ["b", "At"], ["c", "Piyon"], ["d", "Hiçbiri"]], answer: "b" },
+    { id: "b3", step: "baslangic", area: "taktik", text: "Beyaz piyon hangi siyah taşı alabilir?", fen: "7k/8/8/3nb3/4P3/8/8/7K w - - 0 1", options: [["a", "At"], ["b", "Fil"], ["c", "İkisini de"], ["d", "Hiçbirini"]], answer: "a" },
+    { id: "o1", step: "orta", area: "oyunsonu", text: "Sıra siyahta. Ne oldu?", fen: "7k/8/6Q1/8/8/8/8/6K1 b - - 0 1", options: [["a", "Mat, siyah kaybetti"], ["b", "Pat, berabere"], ["c", "Oyun sürüyor"]], answer: "b" },
+    { id: "o2", step: "orta", area: "hesaplama", text: "Beyaz vezir hangi taşı alırsa geri alınmaz?", fen: "r5k1/5ppp/3p4/2b4n/8/4B3/PPP2PPP/3Q2K1 w - - 0 1", options: [["a", "At"], ["b", "Fil"], ["c", "Ortadaki piyon"], ["d", "Kale"]], answer: "a" },
+    { id: "o3", step: "orta", area: "hesaplama", text: "Beyaz tek hamlede mat eder. Hangi taşla?", fen: "6k1/5ppp/8/6N1/8/3B4/5PPP/4R1K1 w - - 0 1", options: [["a", "Kale"], ["b", "Fil"], ["c", "At"], ["d", "Şah"]], answer: "a" },
   ];
 
   const shop = {
@@ -2327,8 +2333,8 @@ globalThis.App.data = (function () {
 
   const groupLevels = [
     { id: "yeni", name: "Başlangıç", outcome: "Kuralları bilir, bir oyunu baştan sona oynar.", who: "Hiç oynamadı, taşları yeni tanıyacak", minAge: 5, maxAge: 7, minutes: 40, applyLevel: "hic", answer: "Hiç oynamadı", startChapter: 1 },
-    { id: "taslar", name: "Orta", outcome: "Taşını korur, tek hamlede mat bulur.", who: "Taşların nasıl gittiğini biliyor", minAge: 6, maxAge: 9, minutes: 50, applyLevel: "taslar", answer: "Taşları tanıyor", startChapter: 2 },
-    { id: "oyun", name: "İleri", outcome: "Çatal ve açmazı kullanır, önde olduğu oyunu kazanır.", who: "Kuralları biliyor, oyunu bitirebiliyor", minAge: 7, maxAge: 10, minutes: 50, applyLevel: "oyun", answer: "Oyun oynuyor", startChapter: 5 },
+    { id: "taslar", name: "Orta", outcome: "Taşını korur, tam oyun oynar, öndeyken mat etmeyi dener.", who: "Taşların nasıl gittiğini biliyor", minAge: 6, maxAge: 9, minutes: 50, applyLevel: "taslar", answer: "Taşları tanıyor", startChapter: 2 },
+    { id: "oyun", name: "İleri", outcome: "Öndeyken mat etmeyi bilir, çatal ve açmazı oyunda arar.", who: "Kuralları biliyor, oyunu bitirebiliyor", minAge: 7, maxAge: 10, minutes: 50, applyLevel: "oyun", answer: "Oyun oynuyor", startChapter: 5 },
   ];
 
   const home = {
@@ -2348,10 +2354,10 @@ globalThis.App.data = (function () {
     guarantee: { shown: false, text: "" },
     video: { src: "", poster: "", title: "Örnek dersten bir bölüm" },
     faq: [
-      { shown: true, question: "Çocuğum hiç bilmiyor, olur mu?", answer: "Olur. Başlangıç grubu hiç oynamamış çocuklar için." },
-      { shown: true, question: "Grupta kaç çocuk var?", answer: "En çok 4. Tek çocuk kalsa da ders yapılır, ücret değişmez." },
+      { shown: true, question: "Çocuğum hiç bilmiyor, olur mu?", answer: "Olur. 5-7 yaş için başlangıç grubumuz var. Daha büyükse uygun dersi antrenör söyler." },
+      { shown: true, question: "Grupta kaç çocuk var?", answer: "En çok 4. Gruba başka çocuk gelmezse de ders aynı ücretle yapılır." },
       { shown: true, question: "Bir ders ne kadar sürer?", answer: "Başlangıç grubu 40 dakika, diğerleri 50 dakika." },
-      { shown: true, question: "Derse hangi cihazla girilir?", answer: "Tablet, telefon ya da bilgisayarla." },
+      { shown: true, question: "Derse hangi cihazla girilir?", answer: "Bilgisayar, tablet ya da telefonla. Kamera ve mikrofon yeterli." },
       { shown: true, question: "Ne öğrendiğini nereden bileceğim?", answer: "Her dersten sonra aynı gün WhatsApp'tan yazarız." },
       { shown: true, question: "Ne zaman ödeyeceğim?", answer: "Şimdi değil. Antrenörle konuşup saati seçtikten sonra." },
       { shown: true, question: "Kaç yaş için?", answer: "5-10 yaş. Yaş yol gösterir, uygun grubu antrenör söyler." },
@@ -2367,8 +2373,8 @@ globalThis.App.data = (function () {
   const curriculum = {
     approved: false,
     stages: [
-      { title: "Oyunu öğrenir", learns: "Taşlar, kurallar, oyunu kazanarak bitirmek", goal: "Baştan sona yardımsız oyun oynar" },
-      { title: "Fırsatı görür", learns: "Rakibin açığını bulmak, kendi taşını korumak", goal: "İlk turnuvasına hazır olur" },
+      { title: "Oyunu öğrenir", learns: "Taşlar, kurallar, taşını korumak, oyunu kazanarak bitirmek", goal: "Baştan sona yardımsız oyun oynar" },
+      { title: "Fırsatı görür", learns: "Rakibin açığından taş kazanmak, iki hamlede mat", goal: "İlk turnuvasına hazır olur" },
       { title: "Plan kurar", learns: "Tahtada kimin iyi durumda olduğunu anlamak", goal: "Planını kendi sözüyle anlatır" },
       { title: "Kendi oyununu inceler", learns: "Hamleden önce birkaç hamle ilerisini düşünmek", goal: "Hatasını ve daha iyi hamleyi bulur" },
     ],
@@ -3659,7 +3665,7 @@ globalThis.App.board = (function () {
     return board(item.fen) + "<div><p>" + App.ui.esc(item.question) + "</p><details class=\"board-answer\"><summary>Cevabı gör</summary><p>" + App.ui.esc(item.answer) + "</p></details></div>";
   }
 
-  return { example };
+  return { board, example };
 })();
 
 ;
@@ -6103,7 +6109,7 @@ globalThis.App.router.register({
         "<p class=\"muted small\">" + ui.esc(teacher.title) + (teacher.years ? ", " + teacher.years + " yıl" : "") + "</p>" +
         "<p class=\"small\">" + (upcoming ? upcoming + " yaklaşan online ders" : "Yaklaşan online dersi yok") + "</p></div></li>";
     }).join("");
-    main.innerHTML = ui.pageHead("Hocalar", "Kulübün antrenörleri: Milli Takım antrenörü ve 4 usta unvanlı hoca.") +
+    main.innerHTML = ui.pageHead("Hocalar", "Kulübün antrenörleri.") +
       "<ul class=\"coach-grid\">" + cards + "</ul>" +
       "<div class=\"actions\">" + ui.button("Ücretsiz tanışma iste", { href: "#tanisma" }) + ui.button("Dersleri gör", { href: "#dersler", kind: "ghost" }) + "</div>";
   },
@@ -6340,8 +6346,8 @@ globalThis.App = globalThis.App || {};
   }
 
   function stepBar(id, current) {
-    const back = current === 1 ? "<li class=\"is-done\"><a href=\"#" + address(id) + "\"><i>1</i>Paket</a></li>" : "<li aria-current=\"step\"><i>1</i>Paket</li>";
-    return "<ol class=\"apply-steps\" aria-label=\"Ödeme adımları\">" + back + "<li" + (current === 1 ? " aria-current=\"step\"" : "") + "><i>2</i>Kontrol</li><li><i>3</i>Ödeme</li></ol>";
+    const back = current === 1 ? "<li class=\"is-done\"><a href=\"#" + address(id) + "\"><i>1</i>Paket</a></li>" : "<li aria-current=\"step\"><span><i>1</i>Paket</span></li>";
+    return "<ol class=\"flow-steps\" aria-label=\"Ödeme adımları\">" + back + "<li" + (current === 1 ? " aria-current=\"step\"" : "") + "><span><i>2</i>Kontrol</span></li><li><span><i>3</i>Ödeme</span></li></ol>";
   }
 
   function heading(page) {
@@ -7242,15 +7248,32 @@ globalThis.App.levelUi = (function () {
     return App.groupUi.curriculum().find((item) => item.applyLevel === level.applyLevel) || null;
   }
 
-  function mvpResult(main, offer) {
+  const OLDEST = "11+";
+
+  function verdict(profile, offer) {
+    if (profile.age === OLDEST) return { title: offer.name, lead: "Gruplarımız 5-10 yaş için. Çocuğunuza uygun dersi antrenörle konuşun.", group: false };
+    if (offer.applyLevel === "hic" && profile.plays === "kulup") return { title: offer.name, lead: "Cevaplarınız ile test farklı çıktı. Doğru seviyeyi antrenör telefonda belirler.", group: true };
+    if (offer.applyLevel === "hic" && profile.age === "8-10") return { title: "Başlangıçtan başlar", lead: "Çocuğunuz taşları baştan öğrenir. Bu grubumuz 5-7 yaş için. Yaşına uygun grubu antrenör telefonda söyler.", group: true, newcomer: true };
+    return { title: offer.name, lead: "Çocuğunuza bu seviye uygun görünüyor. Antrenör telefonda teyit eder.", group: true };
+  }
+
+  function mvpResult(main, offer, profile) {
     const ui = App.ui;
+    const told = verdict(profile, offer);
+    const solo = App.data.privateLesson.open && (!told.group || told.newcomer);
     main.setAttribute("data-state", "seviye:sonuc");
     main.innerHTML = "<section class=\"quiz-result\" data-test=\"seviye-sonuc\">" + CHECK +
-      "<p class=\"quiz-over\">Önerilen seviye</p><h1 data-test=\"seviye\">" + ui.esc(offer.name) + "</h1>" +
-      "<p class=\"lead\">Çocuğunuza bu seviye uygun görünüyor. Antrenör telefonda teyit eder.</p>" +
-      "<div class=\"quiz-facts\" data-test=\"seviye-bilgi\"><p><strong>" + offer.minAge + "-" + offer.maxAge + " yaş · " + offer.minutes + " dakika</strong></p><p>" + App.groupUi.groupSize(offer) + " · ayda " + offer.lessonsPerMonth + " ders</p></div>" +
-      ui.button("Bu seviyenin saatlerini gör", { href: "#dersler", "data-offer": offer.id }) +
+      "<p class=\"quiz-over\">" + (told.group && !told.newcomer ? "Önerilen seviye" : "Test sonucu") + "</p><h1 data-test=\"seviye\">" + ui.esc(told.group ? told.title : "Antrenörle konuşun") + "</h1>" +
+      "<p class=\"lead\">" + ui.esc(told.lead) + "</p>" +
+      (told.group && !told.newcomer ? "<div class=\"quiz-facts\" data-test=\"seviye-bilgi\"><p><strong>" + offer.minAge + "-" + offer.maxAge + " yaş · " + offer.minutes + " dakika</strong></p><p>" + App.groupUi.groupSize(offer) + " · ayda " + offer.lessonsPerMonth + " ders</p></div>" : "") +
+      (told.group ? ui.button(told.newcomer ? "Ön başvuru yap" : "Bu seviyenin saatlerini gör", { href: "#dersler", "data-offer": offer.id }) : "") +
+      (solo ? ui.button("Bire bir ders istiyorum", { href: "#basvuru", kind: told.group ? "ghost" : "primary", id: "level-solo" }) : "") +
+      (told.group ? "" : ui.button("WhatsApp'tan yazın", { href: App.data.club.contact.whatsappHref, target: "_blank", rel: "noopener", kind: "ghost" })) +
       ui.button("Testi yeniden çöz", { kind: "ghost", id: "level-retake" }) + "</section>";
+    const soloLink = main.querySelector("#level-solo");
+    if (soloLink) soloLink.addEventListener("click", () => {
+      App.store.setSession({ applyFormat: "birebir", applyDraft: null, applyChoice: null });
+    });
     App.groupUi.bind(main);
     main.querySelector("#level-retake").addEventListener("click", () => {
       App.store.setSession({ levelProfile: null, levelDraft: null });
@@ -7267,7 +7290,7 @@ globalThis.App.levelUi = (function () {
     const profile = App.store.session().levelProfile;
     const offer = profile ? offerFor(profile) : null;
     if (offer) {
-      mvpResult(main, offer);
+      mvpResult(main, offer, profile);
       return;
     }
     const saved = App.store.session().levelDraft;
@@ -7280,10 +7303,10 @@ globalThis.App.levelUi = (function () {
     const options = question.options.map((option) =>
       "<label class=\"slot\"><input type=\"radio\" name=\"answer\" value=\"" + ui.esc(option[0]) + "\"" + (answers[question.id] === option[0] ? " checked" : "") + "><span>" + ui.esc(option[1]) + "</span></label>").join("");
     main.setAttribute("data-state", child ? "seviye:soru" : "seviye:veli");
-    main.innerHTML = "<header class=\"page-head mvp-head\">" + (at === 0 ? ui.sampleHead("<h1>Seviye testi</h1>") : "<h1>Seviye testi</h1>") + "</header>" +
+    main.innerHTML = "<header class=\"page-head mvp-head" + (question.fen ? " quiz-head-hidden" : "") + "\">" + (at === 0 ? ui.sampleHead("<h1>Seviye testi</h1>") : "<h1>Seviye testi</h1>") + "</header>" +
       "<div class=\"level-bar\" data-test=\"seviye-cubuk\" role=\"progressbar\" aria-label=\"Test ilerlemesi\" aria-valuemin=\"0\" aria-valuemax=\"100\" aria-valuenow=\"" + percent + "\"><span style=\"width:" + Math.min(shownPercent, percent) + "%\"></span></div>" +
-      "<p class=\"level-counter\" data-test=\"seviye-sayac\">Soru " + (at + 1) + (child ? " · çocuğunuzla birlikte cevaplayın" : "") + "</p>" +
-      "<form id=\"level-form\" class=\"quiz\" novalidate><fieldset class=\"quiz-question\"><legend>" + ui.esc(question.text) + "</legend><div class=\"quiz-options\">" + options + "</div></fieldset>" +
+      "<p class=\"level-counter\" data-test=\"seviye-sayac\">Soru " + (at + 1) + (child ? " · soruyu siz okuyun, çocuğunuz tahtaya bakıp söylesin" : "") + "</p>" +
+      "<form id=\"level-form\" class=\"quiz\" novalidate><fieldset class=\"quiz-question\"><legend>" + ui.esc(question.text) + "</legend>" + (question.fen ? App.board.board(question.fen) : "") + "<div class=\"quiz-options\">" + options + "</div></fieldset>" +
       (child ? "<button type=\"button\" class=\"quiz-skip\" data-skip>Bilmiyorum, geç</button>" : "") +
       "<p class=\"apply-note quiz-error\" role=\"alert\" data-quiz-error></p>" +
       "<div class=\"quiz-nav\">" + (at > 0 ? ui.button("Geri", { kind: "ghost", "data-back": "" }) : "") + ui.button("Sonraki", { type: "submit" }) + "</div></form>";
@@ -7304,7 +7327,7 @@ globalThis.App.levelUi = (function () {
         return;
       }
       const result = rules.assessLevel(quiz, answers);
-      App.store.setSession({ levelDraft: null, planOffer: null, applyDraft: null, introAge: answers.yas, levelProfile: { level: result.level, correct: result.correct, total: result.total, weakAreas: result.weakAreas, focusAreas: result.weakAreas.slice(), path: result.path, passed: result.passed } });
+      App.store.setSession({ levelDraft: null, planOffer: null, applyDraft: null, introAge: answers.yas, levelProfile: { level: result.level, correct: result.correct, total: result.total, weakAreas: result.weakAreas, focusAreas: result.weakAreas.slice(), path: result.path, passed: result.passed, age: answers.yas, plays: answers.oyun } });
       App.store.track("seviye_sonuc");
       App.router.render();
       window.scrollTo(0, 0);
@@ -7393,7 +7416,7 @@ globalThis.App.levelUi = (function () {
 
       function questionHtml(question, withDontKnow) {
         const options = withDontKnow ? question.options.concat([[rules.DONT_KNOW, "Bilmiyorum"]]) : question.options;
-        return "<fieldset class=\"quiz-question\" data-question=\"" + question.id + "\"><legend>" + ui.esc(question.text) + "</legend><div class=\"slots\">" +
+        return "<fieldset class=\"quiz-question\" data-question=\"" + question.id + "\"><legend>" + ui.esc(question.text) + "</legend>" + (question.fen ? App.board.board(question.fen) : "") + "<div class=\"slots\">" +
           options.map((option) => "<label class=\"slot" + (option[0] === rules.DONT_KNOW ? " slot-dontknow" : "") + "\"><input type=\"radio\" name=\"" + question.id + "\" value=\"" + option[0] + "\"" + (draft.answers[question.id] === option[0] ? " checked" : "") + "><span>" + ui.esc(option[1]) + "</span></label>").join("") +
           "</div></fieldset>";
       }
@@ -8538,22 +8561,25 @@ globalThis.App.coachCard = (function () {
     const years = globalThis.App.rules.coachFile(coach).facts[0];
     const inner = photo(coach) + "<span class=\"coach-text\"><span class=\"coach-name\">" + ui.esc(coach.name) + "</span> <span class=\"coach-title\">" + ui.esc(coach.title) + "</span>" +
       (years.sample ? "" : " <span class=\"coach-years\">" + ui.esc(years.text) + "</span>") +
-      (open ? " <span class=\"coach-more\">Detayı gör" + ARROW + "</span>" : "") + "</span>";
-    return "<li data-test=\"antrenor\">" + (open ? "<button type=\"button\" class=\"coach\" aria-haspopup=\"dialog\" data-coach=\"" + index + "\">" + inner + "</button>" : "<div class=\"coach\">" + inner + "</div>") + "</li>";
+      (open && globalThis.App.rules.coachHasDetail(coach) ? " <span class=\"coach-more\">Detayı gör" + ARROW + "</span>" : "") + "</span>";
+    return "<li data-test=\"antrenor\">" + (open && globalThis.App.rules.coachHasDetail(coach) ? "<button type=\"button\" class=\"coach\" aria-haspopup=\"dialog\" data-coach=\"" + index + "\">" + inner + "</button>" : "<div class=\"coach\">" + inner + "</div>") + "</li>";
   }
 
   function cloud(part, tag) {
-    return "<" + tag + " class=\"coach-cloud" + (part.sample ? " is-sample" : "") + "\">" + globalThis.App.ui.esc(part.text) + "</" + tag + ">";
+    return "<" + tag + " class=\"coach-cloud\">" + globalThis.App.ui.esc(part.text) + "</" + tag + ">";
   }
 
   function detail(coach) {
     const ui = globalThis.App.ui;
     const file = globalThis.App.rules.coachFile(coach);
-    const row = (name, body) => "<div class=\"coach-row\"><h3>" + name + "</h3>" + body + "</div>";
+    const filled = (parts) => parts.filter((part) => !part.sample);
+    const row = (name, parts, body) => (parts.length ? "<div class=\"coach-row\"><h3>" + name + "</h3>" + body(parts) + "</div>" : "");
     return "<div class=\"coach-sheet\"><button type=\"button\" class=\"coach-close\" aria-label=\"Kapat\" data-close>" + CROSS + "</button>" +
-      "<div class=\"coach-side\"><header>" + photo(coach) + "<div><h2 id=\"coach-dialog-name\">" + ui.esc(coach.name) + "</h2><p class=\"coach-title\">" + ui.esc(coach.title) + "</p>" + ui.sampleStamp(!file.missing.length) + "</div></header>" +
-      "<ul class=\"coach-facts\" aria-label=\"Anahtar bilgiler\">" + file.facts.map((part) => cloud(part, "li")).join("") + "</ul></div>" +
-      "<div class=\"coach-body\">" + row("Kısaca", cloud(file.line, "p")) + row("Başarılar", "<ul>" + file.wins.map((part) => cloud(part, "li")).join("") + "</ul>") + row("Eğitim", cloud(file.education, "p")) + "</div></div>";
+      "<div class=\"coach-side\"><header>" + photo(coach) + "<div><h2 id=\"coach-dialog-name\">" + ui.esc(coach.name) + "</h2><p class=\"coach-title\">" + ui.esc(coach.title) + "</p></div></header>" +
+      "<ul class=\"coach-facts\" aria-label=\"Anahtar bilgiler\">" + filled(file.facts).map((part) => cloud(part, "li")).join("") + "</ul></div>" +
+      "<div class=\"coach-body\">" + row("Kısaca", filled([file.line]), (parts) => cloud(parts[0], "p")) +
+      row("Başarılar", filled(file.wins), (parts) => "<ul>" + parts.map((part) => cloud(part, "li")).join("") + "</ul>") +
+      row("Eğitim", filled([file.education]), (parts) => cloud(parts[0], "p")) + "</div></div>";
   }
 
   function bind(main, coaches) {
@@ -8646,6 +8672,14 @@ globalThis.App = globalThis.App || {};
     return offer.minutes + " dakika · " + App.groupUi.groupSize(offer) + " · " + (offer.type === "ders" ? "" : "ayda ") + offer.lessonsPerMonth + " ders";
   }
 
+  const NEWCOMER = "8 yaş ve üstü, ilk kez mi başlıyor? Başlangıç'ı seçin. Uygun grubu antrenör söyler.";
+
+  function durations(offers) {
+    const byMinutes = new Map();
+    offers.forEach((offer) => byMinutes.set(offer.minutes, (byMinutes.get(offer.minutes) || []).concat(offer.name)));
+    return Array.from(byMinutes, ([minutes, names]) => names.join(" ve ") + " " + minutes + " dakika").join(", ");
+  }
+
   function typeSwitch(type) {
     return "<fieldset class=\"lesson-types\"><legend class=\"sr-only\">Ders türü</legend>" +
       option("radio", "type", "mufredat", "Grup dersi", "Ay ay ilerler", type === "mufredat") +
@@ -8676,17 +8710,18 @@ globalThis.App = globalThis.App || {};
         "<form class=\"lesson-pick\" id=\"lesson-form\" novalidate><div class=\"lesson-main\"><h1>Size uygun saati seçin</h1>" +
         (hasLessons ? typeSwitch(type) + offerList("mufredat") + offerList("ders") : offerList("mufredat")) +
         "<div class=\"lesson-about\"><p class=\"lesson-facts\" data-test=\"ders-bilgi\"></p><a class=\"lesson-detail-link\" data-detail hidden>İçerik ve ön şart</a></div>" +
+        "<p class=\"lesson-newcomer\" data-test=\"yeni-baslayan\">" + ui.esc(NEWCOMER) + "</p>" +
         "<div class=\"timetable\" data-test=\"takvim\" style=\"--days:" + days.length + "\">" + days.map((day) =>
           "<section class=\"timetable-day\" data-test=\"takvim-gun\"><h2>" + ui.esc(day.day) + "</h2>" + day.slots.map(slotCard).join("") + "</section>").join("") + coachDraft(days) + "</div>" + dayList() +
         "<div class=\"lesson-other\"><span data-none>" + option("checkbox", "slot", rules.NO_SLOT, "Bana uygun saat yok", "", false) + "</span>" +
         (App.data.privateLesson.open ? "<a class=\"lesson-solo-link\" href=\"#basvuru\" data-solo>Bire bir ders istiyorum</a>" : "") + "</div>" +
-        "<p class=\"lesson-priceline\"><strong data-price></strong><span data-per> / ay</span><small>Şimdi ödeme yok.</small></p></div>" +
+        "<p class=\"lesson-priceline\" data-test=\"fiyat\"><strong data-price-line></strong><small data-price-note></small></p></div>" +
         "<aside class=\"lesson-summary\" aria-label=\"Özet\" data-fixed-bottom><h2>Özet</h2>" +
         "<dl class=\"lesson-rows\"><div><dt data-row=\"name\"></dt><dd data-row=\"minutes\"></dd></div><div><dt>Gün ve saat</dt><dd data-row=\"slot\"></dd></div><div><dt data-row=\"count\"></dt><dd class=\"lesson-total\" data-price></dd></div></dl>" +
         "<p class=\"lesson-chosen\" data-test=\"secim\"></p>" +
         "<p class=\"form-error lesson-error\" role=\"alert\"></p>" +
         ui.button("Devam", { type: "submit" }) +
-        "<p class=\"lesson-pay\">Şimdi ödeme yok.</p></aside></form>";
+        "<p class=\"lesson-pay\"></p></aside></form>";
 
       const form = main.querySelector("#lesson-form");
       const error = main.querySelector(".lesson-error");
@@ -8729,11 +8764,18 @@ globalThis.App = globalThis.App || {};
         if (!detail.hidden) detail.setAttribute("href", "#dersler/" + shown.id);
         set("[data-test=ders-bilgi]", shown ? shown.minAge + "-" + shown.maxAge + " yaş · " + facts(shown) : type === "ders" ? "Günleri görmek için kurs seçin." : "Uyan saatlerin hepsini işaretleyin.");
         set("[data-price]", priced ? ui.money(priced.monthlyKurus) : "");
-        main.querySelector("[data-per]").hidden = !priced || priced.type === "ders";
+        const monthly = Boolean(priced) && priced.type !== "ders";
+        const count = priced ? (monthly ? "Ayda " + priced.lessonsPerMonth + " canlı ders" : App.groupUi.lessonCount(priced)) : "Ücret";
+        const span = monthly ? (offer || shown ? (offer || shown).minutes + " dakika" : durations(catalog.filter((item) => item.type === type))) : "";
+        set("[data-price-line]", priced ? count + ", " + ui.money(priced.monthlyKurus) : "");
+        set("[data-price-note]", (span ? span + ". " : "") + "Şimdi ödeme yok.");
+        set(".lesson-pay", (span && !offer ? span + ". " : "") + "Şimdi ödeme yok.");
+        const start = catalog.find((item) => item.applyLevel === "hic" && item.type === "mufredat");
+        main.querySelector(".lesson-newcomer").hidden = !(type === "mufredat" && start && (!filter || filter === start.id));
         set("[data-row=name]", offer ? offer.name : word);
         set("[data-row=minutes]", offer ? offer.minutes + " dakika" : "Seçilmedi");
         set("[data-row=slot]", slotText || "Seçilmedi");
-        set("[data-row=count]", priced ? App.groupUi.lessonCount(priced) : "Ücret");
+        set("[data-row=count]", count);
         set("[data-test=secim]", slotText ? offer.name + " · " + slotText : (byDay ? "Gün" : "Saat") + " seçilmedi");
       }
 
@@ -8915,6 +8957,7 @@ globalThis.App.router.register({
     const App = globalThis.App;
     const ui = App.ui;
     const plan = App.data.curriculum;
+    const ART = { hic: "img/seviye/hic.webp", taslar: "img/seviye/taslar.webp", oyun: "img/seviye/oyun.webp" };
     const stages = "<ol class=\"plan-stages\" data-test=\"mufredat-basamak\">" + plan.stages.map((stage, index) =>
       "<li><span class=\"plan-stage-no\">" + (index + 1) + ". basamak</span><h2>" + ui.esc(stage.title) + "</h2><p>" + ui.esc(stage.learns) + "</p><p class=\"plan-out\"><span>Hedef</span><strong>" + ui.esc(stage.goal) + "</strong></p></li>").join("") + "</ol>" +
       "<ul class=\"plan-notes\" data-test=\"mufredat-notlar\">" + plan.notes.map((note) => "<li>" + ui.esc(note) + "</li>").join("") + "</ul>";
@@ -8925,20 +8968,21 @@ globalThis.App.router.register({
       App.planUi.render(main, top);
       return;
     }
-    const levels = App.groupUi.curriculum().map((offer, index) => {
+    const levels = App.groupUi.curriculum().map((offer) => {
       const level = App.data.groupLevels.find((item) => item.applyLevel === offer.applyLevel);
       const chapters = App.rules.levelChapters(plan, level).map((chapter) =>
         "<li><strong>" + ui.esc(chapter.title) + "</strong><span>" + ui.esc(chapter.goal) + "</span></li>").join("");
-      return "<li class=\"plan-card\" data-test=\"mufredat-seviye\"><span class=\"tag tag-ok\">" + (index + 1) + ". seviye</span><h3>" + ui.esc(offer.name) + "</h3>" +
-        "<p class=\"level-who\">" + ui.esc(level.who) + "</p>" +
-        "<p class=\"plan-out\" data-test=\"mufredat-cikti\"><span>Bu seviyenin sonunda</span><strong>" + ui.esc(level.outcome) + "</strong></p>" +
+      return "<li class=\"plan-card\" data-test=\"mufredat-seviye\"><img class=\"plan-art\" src=\"" + ART[level.applyLevel] + "\" alt=\"\" width=\"480\" height=\"480\" loading=\"lazy\"><h3>" + ui.esc(offer.name) + "</h3>" +
+        "<p class=\"level-who\">" + ui.esc(level.who) + "</p><p class=\"plan-start\" data-test=\"mufredat-baslangic\">" + level.startChapter + ". bölümden başlar</p>" +
+        "<p class=\"plan-out\" data-test=\"mufredat-cikti\"><span>İlk " + plan.shownPerLevel + " bölümün hedefi</span><strong>" + ui.esc(level.outcome) + "</strong></p>" +
         "<details class=\"plan-more\"><summary>Konuları gör</summary><ol class=\"plan-chapters\">" + chapters + "</ol></details>" +
         ui.button("Saatleri gör", { href: "#dersler", kind: "ghost", "data-offer": offer.id, "aria-label": "Saatleri gör: " + offer.name }) + "</li>";
     }).join("");
     main.setAttribute("data-state", "mufredat");
     main.innerHTML = "<header class=\"page-head mvp-head plan-head\">" + ui.sampleHead("<h1>Müfredat</h1>") + "<p class=\"lead\">Her çocuk kendi seviyesinden başlar.</p></header>" +
       top +
-      "<h2 class=\"plan-title\">Seviyeler</h2><ul class=\"plan-levels\">" + levels + "</ul>" +
+      "<h2 class=\"plan-title\">Çocuğunuz nereden başlar?</h2><p class=\"plan-lead\">Üç başlama noktası var. Hepsi aynı müfredatta ilerler.</p><ul class=\"plan-levels\">" + levels + "</ul>" +
+      "<p class=\"plan-pace\">Süre çocuğa göre değişir.</p>" +
       "<p class=\"mvp-quiet\" data-test=\"mufredat-not\">Müfredat " + plan.total + " bölümdür. Burada her seviyenin ilk " + plan.shownPerLevel + " bölümü var.</p>" +
       App.shell.contactBar("Ön başvuru yap", "#dersler");
     App.groupUi.bind(main);
@@ -9031,8 +9075,8 @@ globalThis.App = globalThis.App || {};
     const ui = App.ui;
     const proof = App.rules.proof(App.data.club, App.rules.draftsOn(globalThis.location));
     return "<section class=\"card home-club\" data-test=\"kulup\"><h2>Kulüp</h2><ul class=\"club-numbers\" data-test=\"kulup-sayilari\">" +
-      App.data.club.counters.map((item) => "<li><strong>" + ui.esc(item.value) + "</strong> <span>" + ui.esc(item.label) + "</span>" + (item.approved ? "" : " " + ui.sampleStamp(false)) + "</li>").join("") + "</ul>" +
-      "<ul class=\"mvp-ticks\" data-test=\"guven\">" + App.data.club.trust.map((line) => "<li>" + ui.esc(line) + "</li>").join("") + "</ul>" +
+      App.data.club.counters.filter((item) => item.approved).map((item) => "<li><strong>" + ui.esc(item.value) + "</strong> <span>" + ui.esc(item.label) + "</span></li>").join("") + "</ul>" +
+      "<ul class=\"mvp-ticks\" data-test=\"guven\">" + App.rules.trustLines(App.data.club).map((line) => "<li>" + ui.esc(line) + "</li>").join("") + "</ul>" +
       (proof.wins.length ? "<ul class=\"mvp-ticks\" data-test=\"basarilar\">" + proof.wins.map((line) => "<li>" + ui.esc(line) + "</li>").join("") + "</ul>" : "") +
       proof.quotes.map((item) => "<blockquote class=\"club-quote\" data-test=\"veli-sozu\"><p>" + ui.esc(item.text) + "</p><footer>" + ui.esc(item.by) + "</footer></blockquote>").join("") + (proof.any && App.data.club.proofDraft ? "<p>" + ui.draftTag("Taslak, Fatih Hoca onaylayacak") + "</p>" : "") + "</section>";
   }
@@ -9049,7 +9093,8 @@ globalThis.App = globalThis.App || {};
     const items = App.rules.shownFaq(App.data.home, App.rules.draftsOn(globalThis.location));
     if (!items.length) return "";
     return "<section class=\"mvp-block\" data-test=\"sik-sorulanlar\"><h2>Sık sorulanlar</h2><div class=\"faq\">" +
-      items.map((item) => "<details><summary>" + ui.esc(item.question) + "</summary><p>" + ui.esc(item.answer) + (item.draft ? " " + ui.draftTag("Taslak, onay bekliyor") : "") + "</p></details>").join("") + "</div></section>";
+      items.map((item) => "<details><summary>" + ui.esc(item.question) + "</summary><p>" + ui.esc(item.answer) + (item.draft ? " " + ui.draftTag("Taslak, onay bekliyor") : "") + "</p></details>").join("") + "</div>" +
+      "<div class=\"faq-ask\" data-test=\"soru-sor\"><p>Sorunuz mu var?</p><a class=\"btn btn-ghost\" href=\"" + App.data.club.contact.whatsappHref + "\" target=\"_blank\" rel=\"noopener\">WhatsApp'tan yazın</a></div></section>";
   }
 
   function steps(group) {
@@ -9107,8 +9152,8 @@ globalThis.App = globalThis.App || {};
       "<dl class=\"lesson-rows\"><div><dt>Ders</dt><dd data-test=\"ozet-ders\">" + ui.esc(begin.text) + "</dd></div>" + wide +
       (priced ? "<div><dt>" + App.groupUi.lessonCount(priced) + "</dt><dd class=\"lesson-total\">" + ui.money(priced.monthlyKurus) + "</dd></div>" : "") + "</dl>" +
       "<p class=\"form-error apply-send-error\" data-send-error role=\"alert\"></p>" +
-      ui.button(button, { type: "submit", "data-test": "gonder" }) +
-      "<p class=\"lesson-pay\">" + (begin.format === "grup" ? "Şimdi ödeme yok." : "Antrenör arar, gün ve saati birlikte belirlersiniz.") + "</p></aside>";
+      "<p class=\"apply-promise\" data-test=\"soz\">Şimdi ödeme yok. Antrenör bir iş günü içinde arar." + (begin.format === "grup" ? "" : " Ders saatini aramada birlikte seçeriz.") + "</p>" +
+      ui.button(button, { type: "submit", "data-test": "gonder" }) + "</aside>";
   }
 
   function chosenLine(begin) {
@@ -9260,11 +9305,12 @@ globalThis.App = globalThis.App || {};
 
   function showApplication(main, application, title) {
     const ui = App.ui;
+    const start = application.format === "grup" ? App.rules.firstStart(App.groupUi.curriculum()) : null;
     const c = App.data.club.contact;
     main.setAttribute("data-state", "basvuru:alindi");
     main.innerHTML = "<div class=\"mvp-done\" data-test=\"basvuru-alindi\">" +
       "<h1>" + title + "</h1>" +
-      "<p class=\"lead\">Antrenör bir iş günü içinde arayacak.</p>" +
+      "<p class=\"lead\">Antrenör bir iş günü içinde arar. 10 dakika sürer, ücretsizdir. Seviyeyi ve saati birlikte seçersiniz." + (start ? " İlk dersler " + ui.esc(ui.onDayMonth(start)) + " başlıyor." : "") + "</p>" +
       "<section class=\"apply-card\" aria-label=\"Başvurunuz\"><p class=\"apply-card-head\"><strong data-test=\"cocuk\">" + ui.esc(application.childName || "Çocuğunuz") + "</strong></p>" +
       "<p data-test=\"ozet\">" + ui.esc(summary(application)) + "</p>" +
       "<ol class=\"apply-next\"><li class=\"is-done\">Başvuru alındı</li><li>Antrenör arar</li>" +
