@@ -19,6 +19,7 @@ globalThis.App.router.register({
         "<li>Sizi aramak, uygun grubu belirlemek ve antrenman gününü sizinle konuşmak için.</li>" +
         "<li>Reklam ya da tanıtım mesajı göndermek için kullanmıyoruz.</li></ul>" +
         "<h2>Kimler görür?</h2><p>Yalnız başvurunuzla ilgilenen kulüp ekibi ve antrenör. Başka kimseyle paylaşmıyoruz.</p>" +
+        "<h2>Nerede saklıyoruz?</h2><p>Başvurunuz, yalnız kulüp ekibinin açabildiği bir Google tablosunda durur. Tablo Google'ın sunucularındadır.</p>" +
         "<h2>Ne kadar saklıyoruz?</h2><p>Kayıt olmazsanız başvurunuzu 6 ay içinde sileriz. İsterseniz daha önce sileriz.</p>" +
         "<h2>Haklarınız</h2><p>Verinize erişmeyi, düzeltilmesini ya da silinmesini isteyebilirsiniz. Kulübe e-postayla yazın: " + ui.esc(club.contact.email) + ".</p>",
       ) +
