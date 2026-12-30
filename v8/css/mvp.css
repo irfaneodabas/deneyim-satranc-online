@@ -1618,10 +1618,6 @@ button.coach:focus-visible {
   outline-offset: 3px;
 }
 
-button.coach:active {
-  transform: scale(0.98);
-}
-
 .coach-photo {
   display: block;
   overflow: hidden;
@@ -1884,25 +1880,14 @@ html:has(.coach-dialog[open]) {
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  button.coach:hover {
-    box-shadow: 0 6px 0 var(--line-strong);
-    transform: translateY(-4px);
-  }
-
-  button.coach:hover:active {
-    box-shadow: none;
-    transform: none;
-  }
-
   button.coach:hover .coach-arrow {
     transform: translateX(3px);
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .coach,
   .coach-arrow {
-    transition: transform var(--dur-short) var(--ease-standard), box-shadow var(--dur-short) var(--ease-standard);
+    transition: transform var(--dur-short) var(--ease-standard);
   }
 
   .coach-dialog[open] .coach-sheet {
@@ -2169,7 +2154,6 @@ html:has(.coach-dialog[open]) {
 
 .tap-fill {
   position: relative;
-  overflow: hidden;
   isolation: isolate;
 }
 
@@ -2178,6 +2162,7 @@ html:has(.coach-dialog[open]) {
   position: absolute;
   inset: 0;
   z-index: -1;
+  border-radius: 10px;
   background: var(--green);
   transform: scaleX(0);
   transform-origin: left;
@@ -2187,7 +2172,7 @@ html:has(.coach-dialog[open]) {
 .tap-fill.is-going {
   border-color: var(--green);
   color: var(--bg);
-  transition: color 160ms ease-out 80ms;
+  transition: color 160ms ease-out 80ms, transform 140ms var(--ease-standard), box-shadow 140ms var(--ease-standard);
 }
 
 .tap-fill.is-going::before {
@@ -2463,10 +2448,6 @@ html:has(.coach-dialog[open]) {
     animation: quiz-in 240ms ease-out both;
   }
 
-  .quiz-options .slot {
-    transition: border-color 160ms ease-out, background-color 160ms ease-out;
-  }
-
   .is-mvp .level-bar span {
     transition: width 420ms ease-out;
   }
@@ -2603,13 +2584,6 @@ html:has(.coach-dialog[open]) {
 @media (min-width: 900px) {
   .timetable {
     grid-template-columns: repeat(var(--days), minmax(0, 1fr));
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .slot-card span,
-  .pick span {
-    transition: border-color 160ms ease-out, background-color 160ms ease-out;
   }
 }
 
@@ -2941,12 +2915,6 @@ main .btn {
   box-shadow: 0 3px 0 var(--ink);
 }
 
-main .btn:active,
-.home-answer:active {
-  box-shadow: none;
-  transform: translateY(3px);
-}
-
 .home-pay {
   margin: var(--space-2) 0 0;
   color: var(--ink-soft);
@@ -3081,7 +3049,6 @@ main .btn:active,
   flex-direction: column;
   height: 100%;
   padding: 0;
-  overflow: hidden;
   background: var(--bg);
   text-align: center;
 }
@@ -3091,6 +3058,7 @@ main .btn:active,
   width: 100%;
   aspect-ratio: 1;
   border-bottom: 2px solid var(--ink);
+  clip-path: inset(0 0 -2px round 10px 10px 0 0);
   background: var(--board-dark);
 }
 
@@ -3151,11 +3119,6 @@ main .btn:active,
 
 .home-test:hover {
   background: var(--test-fill-hover);
-}
-
-.home-test:active {
-  box-shadow: none;
-  transform: translateY(3px);
 }
 
 .home-test strong,

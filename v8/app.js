@@ -9493,3 +9493,53 @@ globalThis.App.router.register({
     if (!motion.matches) load('vendor/animejs/anime.min.js').catch(() => {});
   });
 })();
+
+;
+(function () {
+  const SHORTEST_MS = 90;
+  const BUZZ_MS = 10;
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  let held = null;
+  let since = 0;
+  let timer = 0;
+  let touched = null;
+
+  function pressable(node) {
+    const host = node instanceof Element ? node.closest("a, button, label, summary") : null;
+    if (!host || host.matches(":disabled, [aria-disabled='true']") || (host.control && host.control.disabled)) return null;
+    return getComputedStyle(host).getPropertyValue("--press").trim() ? host : null;
+  }
+
+  function release() {
+    clearTimeout(timer);
+    if (held) held.classList.remove("is-pressed");
+    held = null;
+  }
+
+  document.addEventListener("pointerdown", (event) => {
+    release();
+    touched = null;
+    if (!event.isPrimary || event.button !== 0) return;
+    held = pressable(event.target);
+    if (!held) return;
+    since = performance.now();
+    held.classList.add("is-pressed");
+    if (event.pointerType === "touch") touched = held;
+  });
+
+  document.addEventListener("pointerup", () => {
+    timer = setTimeout(release, Math.max(0, SHORTEST_MS - (performance.now() - since)));
+  });
+
+  ["pointercancel", "dragstart"].forEach((name) => document.addEventListener(name, () => {
+    release();
+    touched = null;
+  }));
+
+  document.addEventListener("click", (event) => {
+    const host = touched;
+    touched = null;
+    if (!host || !event.isTrusted || !host.contains(event.target) || calm.matches || !navigator.vibrate) return;
+    navigator.vibrate(BUZZ_MS);
+  }, true);
+})();
