@@ -930,12 +930,6 @@ globalThis.App.rules = (function () {
     return drafts || !line.draft ? line.text : "";
   }
 
-  function numberStrip(home, drafts) {
-    const strip = home && home.numbers;
-    if (!strip || !(strip.items || []).length) return [];
-    return drafts || !strip.draft ? strip.items : [];
-  }
-
   const COACH_WINS = 3;
 
   function coachFile(coach) {
@@ -943,7 +937,7 @@ globalThis.App.rules = (function () {
     const wins = (coach.wins || []).filter(Boolean).slice(0, COACH_WINS);
     const file = {
       facts: [
-        part("Deneyim", coach.years, coach.years + " yıldır öğretiyor", "__ yıldır öğretiyor"),
+        part("Deneyim", coach.years, coach.years + " yıl deneyim", "__ yıl deneyim"),
         part("Unvan ya da puan", coach.rank, coach.rank, "Unvan ya da puan"),
         part("Seviye", coach.levels, "Seviye: " + coach.levels, "Seviye: __"),
       ],
@@ -960,7 +954,7 @@ globalThis.App.rules = (function () {
     const club = data.club || {};
     const list = [];
     if (home.guarantee && home.guarantee.shown && home.guarantee.draft) list.push("Güvence satırı");
-    if (home.numbers && home.numbers.draft && (home.numbers.items || []).length) list.push("Sayı şeridi");
+    (club.counters || []).filter((item) => !item.approved).forEach((item) => list.push("Kulüp sayısı: " + item.value + " " + item.label));
     (home.faq || []).filter((item) => item.shown && item.draft).forEach((item) => list.push("Sık sorulan: " + item.question));
     if (club.proofDraft && ((club.wins || []).length || (club.quotes || []).length)) list.push("Kulüp başarıları ve veli sözleri");
     if ((data.groups || []).some((group) => group.coach && !shownOnly([group.coach]).length)) list.push("Saat kutusundaki antrenör adları");
@@ -1913,7 +1907,6 @@ globalThis.App.rules = (function () {
     APPLY_FORMATS,
     APPLY_CALL_TIMES,
     APPLY_CALL_DAYS,
-    numberStrip,
     APPLY_MAX_CHILD,
     APPLY_MAX_EMAIL,
     APPLY_MAX_NAME,
@@ -2027,17 +2020,19 @@ globalThis.App.data = (function () {
     wins: [],
     quotes: [],
     trust: [
-      "2006'dan beri Bursa'da",
       "Gençlik ve Spor Bakanlığı tesis ruhsatı",
       "Satranç Federasyonu faaliyet belgesi",
       "Milli Takım antrenörü ve 4 usta unvanlı antrenör",
+      "Birinci Lig'de takım",
+      "12 ve 18 yaş altında Bursa şampiyonlukları",
     ],
     aim: "Zeki, çevik ve ahlaklı sporcular yetiştirmek",
     counters: [
-      { value: "20 yıl", label: "deneyim" },
-      { value: "16", label: "antrenör" },
-      { value: "34", label: "milli sporcu" },
-      { value: "1071+", label: "aktif sporcu" },
+      { value: "20 yıl", label: "2006'dan beri Bursa'da", approved: true },
+      { value: "1.071+", label: "aktif sporcu", approved: true },
+      { value: "34", label: "milli sporcu", approved: true },
+      { value: "16", label: "antrenör", approved: true },
+      { value: "2.000+", label: "Instagram takipçisi", approved: false },
     ],
     trustLine: ["2006'dan beri Bursa'da", "Bakanlık ruhsatlı tesis", "Kadroda Milli Takım antrenörü"],
     contact: {
@@ -2351,7 +2346,6 @@ globalThis.App.data = (function () {
       ["Antrenör bir iş günü içinde arar", "10 dakikalık ücretsiz tanışma. Seviyeyi ve saati birlikte belirlersiniz."],
       ["Ödersiniz, ders başlar", "Ödeme bağlantınız WhatsApp'tan gelir. İlk dersten önce girişi birlikte deneriz."],
     ],
-    numbers: { items: [] },
     guarantee: { shown: false, text: "" },
     video: { src: "", poster: "", title: "Örnek dersten bir bölüm" },
     faq: [
@@ -2524,12 +2518,12 @@ globalThis.App.data = (function () {
   const coachDetails = { open: true };
 
   const coaches = [
-    { name: "Fatih Türk", title: "Antrenör", photo: "", years: 0, rank: "", levels: "", line: "", wins: [], education: "", approval: "acilis" },
-    { name: "Ceferli Babek", title: "Usta adayı (CM), antrenör", photo: "img/kadro/kart/ceferli-babek.jpg", years: 0, rank: "Usta adayı (CM)", levels: "", line: "", wins: [], education: "", approval: "acilis" },
-    { name: "Mustafa Yelken", title: "Usta adayı (CM), antrenör", photo: "img/kadro/kart/mustafa-yelken.jpg", years: 0, rank: "Usta adayı (CM)", levels: "", line: "", wins: [], education: "", approval: "acilis" },
-    { name: "Yakup Eryiğit", title: "Antrenör", photo: "img/kadro/kart/yakup-eryigit.jpg", years: 0, rank: "", levels: "", line: "", wins: [], education: "", approval: "acilis" },
-    { name: "İsa Orhan Gülerer", title: "Alt yapı sorumlusu", photo: "img/kadro/kart/isa-orhan-gulerer.jpg", years: 0, rank: "", levels: "", line: "", wins: [], education: "", approval: "acilis" },
-    { name: "Çağdaş Karadağ", title: "Antrenör", photo: "img/kadro/kart/cagdas-karadag.jpg", years: 0, rank: "", levels: "", line: "", wins: [], education: "", approval: "acilis" },
+    { name: "Fatih Türk", title: "Kulüp başkanı, antrenör", photo: "", years: 0, rank: "", levels: "", line: "", wins: [], education: "", approval: "acilis" },
+    { name: "Ceferli Babek", title: "Usta adayı (CM), antrenör", photo: "img/kadro/kart/ceferli-babek.jpg", years: 8, rank: "Usta adayı (CM)", levels: "", line: "", wins: [], education: "", approval: "acilis" },
+    { name: "Mustafa Yelken", title: "Usta adayı (CM), antrenör", photo: "img/kadro/kart/mustafa-yelken.jpg", years: 9, rank: "Usta adayı (CM)", levels: "", line: "", wins: [], education: "", approval: "acilis" },
+    { name: "Yakup Eryiğit", title: "Antrenör", photo: "img/kadro/kart/yakup-eryigit.jpg", years: 6, rank: "", levels: "", line: "", wins: [], education: "", approval: "acilis" },
+    { name: "İsa Orhan Gülerer", title: "Alt yapı sorumlusu", photo: "img/kadro/kart/isa-orhan-gulerer.jpg", years: 9, rank: "", levels: "", line: "", wins: [], education: "", approval: "acilis" },
+    { name: "Çağdaş Karadağ", title: "Antrenör", photo: "img/kadro/kart/cagdas-karadag.jpg", years: 10, rank: "", levels: "", line: "", wins: [], education: "", approval: "acilis" },
   ];
 
   const applyEndpoint = "";
@@ -8542,7 +8536,9 @@ globalThis.App.coachCard = (function () {
 
   function item(coach, index, open) {
     const ui = globalThis.App.ui;
+    const years = globalThis.App.rules.coachFile(coach).facts[0];
     const inner = photo(coach) + "<span class=\"coach-text\"><span class=\"coach-name\">" + ui.esc(coach.name) + "</span> <span class=\"coach-title\">" + ui.esc(coach.title) + "</span>" +
+      (years.sample ? "" : " <span class=\"coach-years\">" + ui.esc(years.text) + "</span>") +
       (open ? " <span class=\"coach-more\">Detayı gör" + ARROW + "</span>" : "") + "</span>";
     return "<li data-test=\"antrenor\">" + (open ? "<button type=\"button\" class=\"coach\" aria-haspopup=\"dialog\" data-coach=\"" + index + "\">" + inner + "</button>" : "<div class=\"coach\">" + inner + "</div>") + "</li>";
   }
@@ -9019,14 +9015,6 @@ globalThis.App = globalThis.App || {};
       "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14M13 6l6 6-6 6\"/></svg></a></div><p class=\"home-pay\" data-test=\"odeme-yok\">" + ui.esc(home.payNote) + "</p></section>";
   }
 
-  function numbers() {
-    const ui = App.ui;
-    const items = App.rules.numberStrip(App.data.home, App.rules.draftsOn(globalThis.location));
-    if (!items.length) return "";
-    return "<section class=\"home-numbers\" data-test=\"sayilar\"><ul>" + items.map((item) => "<li><strong>" + ui.esc(item.value) + "</strong><span>" + ui.esc(item.label) + "</span></li>").join("") + "</ul>" +
-      (App.data.home.numbers.draft ? "<p>" + ui.draftTag("Taslak, İrfan ayrıntıyı verecek") + "</p>" : "") + "</section>";
-  }
-
   function formats(group) {
     const ui = App.ui;
     const cards = App.data.home.formats.map((item) => {
@@ -9047,7 +9035,9 @@ globalThis.App = globalThis.App || {};
   function trust() {
     const ui = App.ui;
     const proof = App.rules.proof(App.data.club, App.rules.draftsOn(globalThis.location));
-    return "<section class=\"card home-club\" data-test=\"kulup\"><h2>Kulüp</h2><ul class=\"mvp-ticks\" data-test=\"guven\">" + App.data.club.trust.map((line) => "<li>" + ui.esc(line) + "</li>").join("") + "</ul>" +
+    return "<section class=\"card home-club\" data-test=\"kulup\"><h2>Kulüp</h2><ul class=\"club-numbers\" data-test=\"kulup-sayilari\">" +
+      App.data.club.counters.map((item) => "<li><strong>" + ui.esc(item.value) + "</strong> <span>" + ui.esc(item.label) + "</span>" + (item.approved ? "" : " " + ui.sampleStamp(false)) + "</li>").join("") + "</ul>" +
+      "<ul class=\"mvp-ticks\" data-test=\"guven\">" + App.data.club.trust.map((line) => "<li>" + ui.esc(line) + "</li>").join("") + "</ul>" +
       (proof.wins.length ? "<ul class=\"mvp-ticks\" data-test=\"basarilar\">" + proof.wins.map((line) => "<li>" + ui.esc(line) + "</li>").join("") + "</ul>" : "") +
       proof.quotes.map((item) => "<blockquote class=\"club-quote\" data-test=\"veli-sozu\"><p>" + ui.esc(item.text) + "</p><footer>" + ui.esc(item.by) + "</footer></blockquote>").join("") + (proof.any && App.data.club.proofDraft ? "<p>" + ui.draftTag("Taslak, Fatih Hoca onaylayacak") + "</p>" : "") + "</section>";
   }
@@ -9082,8 +9072,8 @@ globalThis.App = globalThis.App || {};
       const group = App.data.firstGroup;
       main.setAttribute("data-state", "ana");
       main.innerHTML = first() +
-        numbers() + formats(group) +
-        "<div class=\"mvp-grid\">" + steps(group) + month(group) + "</div>" + trust() + video() + faq() + App.shell.contactBar("Ön başvuru yap", "#dersler");
+        formats(group) + trust() +
+        "<div class=\"mvp-grid\">" + steps(group) + month(group) + "</div>" + video() + faq() + App.shell.contactBar("Ön başvuru yap", "#dersler");
       main.querySelector("[data-test=birebir]").addEventListener("click", () => {
         App.store.setSession({ applyFormat: "birebir" });
       });
