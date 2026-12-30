@@ -421,3 +421,83 @@
 .mvp-levels .slot span {
   padding-left: var(--space-3);
 }
+
+.mvp-stepper {
+  display: flex;
+  gap: var(--space-2);
+  max-width: 560px;
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.mvp-stepper li {
+  display: flex;
+  flex: 1;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  color: var(--muted);
+  font-size: var(--fs-s);
+  font-weight: 600;
+  background: var(--bg-soft);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+}
+
+.mvp-stepper span {
+  display: grid;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  color: var(--bg);
+  background: var(--muted);
+  border-radius: 50%;
+}
+
+.mvp-stepper .is-now {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
+.mvp-stepper .is-now span {
+  background: var(--ink);
+}
+
+.mvp-stepper .is-done span {
+  background: var(--ok, #177a3c);
+}
+
+.is-mvp #level-form,
+.is-mvp .level-start-card,
+.is-mvp .level-bar,
+.mvp-result {
+  max-width: 560px;
+}
+
+.mvp-result {
+  padding: var(--space-5);
+}
+
+.mvp-result .mvp-level {
+  margin: 0 0 var(--space-1);
+  font-family: var(--font-display, inherit);
+  font-size: 2.5rem;
+  font-weight: 800;
+  line-height: 1.1;
+  overflow-wrap: normal;
+  word-break: keep-all;
+}
+
+.mvp-result .mvp-chips {
+  margin-bottom: var(--space-4);
+}
+
+.mvp-result .mvp-next {
+  margin: var(--space-4) 0;
+}
+
+.mvp-result .btn {
+  width: 100%;
+}

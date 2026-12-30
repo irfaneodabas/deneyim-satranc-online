@@ -71,8 +71,13 @@ globalThis.App.levelUi = (function () {
       const current = lv.profile();
       const minutes = Math.max(1, Math.round((quiz.length * SECONDS_PER_QUESTION) / 60));
       const mvp = App.shell.mvp;
-      const head = ui.pageHead("Ücretsiz seviye tespiti", mvp ? "" : "Seviye, eksik alanlar ve hocayla ilk adım.") +
-        "<div class=\"help-row\"><span class=\"tag tag-warn\" data-test=\"temsili\">Taslak sorular, Fatih Hoca onaylayacak</span>" + ui.infoLine("Sorular örnektir. Gerçek testi kulüp hocaları hazırlar.") + "</div>";
+      const draftRow = "<div class=\"help-row\"><span class=\"tag tag-warn\" data-test=\"temsili\">Taslak sorular, Fatih Hoca onaylayacak</span>" + (mvp ? "" : ui.infoLine("Sorular örnektir. Gerçek testi kulüp hocaları hazırlar.")) + "</div>";
+      const stepper = (active) => "<ol class=\"mvp-stepper\" data-test=\"seviye-adimlar\">" +
+        [["1", "Siz"], ["2", "Çocuğunuz"], ["3", "Sonuç"]].map((item, index) => "<li class=\"" + (index + 1 < active ? "is-done" : index + 1 === active ? "is-now" : "") + "\"" + (index + 1 === active ? " aria-current=\"step\"" : "") + "><span>" + item[0] + "</span>" + item[1] + "</li>").join("") + "</ol>";
+      const active = current && !draft.retake ? 3 : draft.view === "veli" ? 1 : draft.view === "giris" ? 0 : 2;
+      const head = mvp
+        ? ui.pageHead("Ücretsiz seviye tespiti", "") + stepper(active) + (active === 0 ? draftRow : "")
+        : ui.pageHead("Ücretsiz seviye tespiti", "Seviye, eksik alanlar ve hocayla ilk adım.") + draftRow;
 
       if (!quiz.length) {
         main.setAttribute("data-state", "seviye:bos");
@@ -132,13 +137,18 @@ globalThis.App.levelUi = (function () {
           "<p class=\"muted small\">Sonucunuz tanışma başvurunuza kendiliğinden eklenir.</p>" +
           "<p>" + ui.button("Ücretsiz tanışma iste", { href: "#tanisma", id: "level-intro", "data-test": "tanisma-iste" }) + "</p></section>";
         if (mvp) {
+          const topics = current.weakAreas.length
+            ? "<p class=\"muted\">Çalışılacak konular</p><ul class=\"mvp-chips\" data-test=\"eksik-alanlar\">" + current.weakAreas.map((id) => "<li>" + ui.esc(lv.areaName(id)) + "</li>").join("") + "</ul>"
+            : "";
+          const score = hic
+            ? "<p data-test=\"seviye-hic\">Hiç oynamadığı için baştan başlar.</p>"
+            : "<p data-test=\"seviye-skor\">" + current.total + " sorudan " + current.correct + " doğru</p>";
           main.innerHTML = head +
-            "<section class=\"level-result mvp-form\" data-test=\"seviye-sonuc\">" +
-            ui.card("<p class=\"muted\">Seviye</p><p class=\"level-big\" data-test=\"seviye\">" + ui.esc(ui.levelLabel(current.level)) + "</p>" + scoreLine, "level-card") +
-            (hic ? "" : ui.card("<h2 class=\"card-title\">Eksik alanlar</h2>" + weak, "level-card")) +
-            ui.card("<h2 class=\"card-title\">Sıradaki adım</h2><p>Bu test kısa bir ön bakış. Antrenör sizi aradığında seviyeyi netleştirir.</p>" +
-              "<p class=\"muted small\">Sonucunuz başvurunuza kendiliğinden eklenir.</p>" +
-              ui.button("Ön başvuru yap", { href: "#basvuru", "data-test": "seviye-basvur" }), "level-card") +
+            "<section class=\"card mvp-result\" data-test=\"seviye-sonuc\">" +
+            "<p class=\"muted\">Çocuğunuzun seviyesi</p><p class=\"mvp-level\" data-test=\"seviye\">" + ui.esc(ui.levelLabel(current.level)) + "</p>" + score +
+            (hic ? "" : topics) +
+            "<p class=\"mvp-next\">Antrenör sizi aradığında seviyeyi netleştirir. Bu sonuç başvurunuza eklenir.</p>" +
+            ui.button("Ön başvuru yap", { href: "#basvuru", "data-test": "seviye-basvur" }) +
             "</section><p class=\"actions\">" + ui.button("Testi yeniden çöz", { id: "level-retake", kind: "ghost" }) + "</p>";
           main.querySelector("#level-retake").addEventListener("click", () => {
             draft.retake = true;
@@ -192,11 +202,16 @@ globalThis.App.levelUi = (function () {
         main.innerHTML = head + ui.card(
           "<h2 class=\"card-title\">Nasıl işler?</h2>" +
           "<ul class=\"level-facts\" data-test=\"seviye-giris\">" +
-          "<li><strong>Yaklaşık " + minutes + " dakika</strong></li>" +
-          "<li>Önce " + parentQuestions.length + " soru size, sonra en çok " + childCount + " soru çocuğunuza</li>" +
-          "<li>Ücretsiz, iletişim bilgisi istemez</li>" +
-          "<li>Sorular kolaydan zora gider. Çocuk zorlanınca test erken biter.</li>" +
-          "<li data-test=\"cocuk-kendisi\">Çocuk soruları ders alacak çocuk kendisi çözsün.</li></ul>" +
+          (mvp
+            ? "<li><strong>Yaklaşık " + minutes + " dakika, ücretsiz</strong></li>" +
+              "<li>1. adım: " + parentQuestions.length + " soruyu siz cevaplarsınız</li>" +
+              "<li data-test=\"cocuk-kendisi\">2. adım: en çok " + childCount + " soruyu çocuğunuz cevaplar</li>" +
+              "<li>3. adım: seviyeyi görürsünüz</li></ul>"
+            : "<li><strong>Yaklaşık " + minutes + " dakika</strong></li>" +
+              "<li>Önce " + parentQuestions.length + " soru size, sonra en çok " + childCount + " soru çocuğunuza</li>" +
+              "<li>Ücretsiz, iletişim bilgisi istemez</li>" +
+              "<li>Sorular kolaydan zora gider. Çocuk zorlanınca test erken biter.</li>" +
+              "<li data-test=\"cocuk-kendisi\">Çocuk soruları ders alacak çocuk kendisi çözsün.</li></ul>") +
           "<p>" + ui.button("Teste başla", { id: "level-start" }) + "</p>", "level-start-card");
         main.querySelector("#level-start").addEventListener("click", () => {
           App.store.track("seviye_basladi");
@@ -211,7 +226,7 @@ globalThis.App.levelUi = (function () {
         main.innerHTML = head + bar(barPercent(quiz)) + ui.card(
           "<h2 class=\"card-title\" data-test=\"sira-cocukta\">Sıra çocuğunuzda</h2>" +
           "<p>Şimdi soruları çocuğunuz cevaplasın. Yardım etmeyin, bilmediği soruda Bilmiyorum seçsin.</p>" +
-          "<p class=\"muted small\">Sorular üç basamakta, kolaydan zora gider.</p>" +
+          "<p class=\"muted small\">" + (mvp ? "Sorular kolaydan zora gider. Zorlanınca test erken biter." : "Sorular üç basamakta, kolaydan zora gider.") + "</p>" +
           "<p>" + ui.button("Çocuğum hazır", { id: "level-child" }) + "</p>", "level-start-card");
         main.querySelector("#level-child").addEventListener("click", () => {
           draft.view = "basamak";
@@ -224,22 +239,30 @@ globalThis.App.levelUi = (function () {
       const stepId = draft.view === "veli" ? "veli" : walk.next;
       const shown = quiz.filter((item) => item.step === stepId);
       const isParent = stepId === "veli";
+      const pending = shown.filter((item) => !draft.answers[item.id]);
+      const visible = mvp ? [pending[0] || shown[shown.length - 1]] : shown;
+      const position = shown.indexOf(visible[0]) + 1;
       const missing = rules.unansweredCount(shown, draft.answers);
-      const counterText = (answered) => isParent
+      const counterText = (answered) => mvp
+        ? "Soru " + position + " / " + shown.length
+        : isParent
         ? "Size sorular"
         : STEP_NAMES[stepId] + " basamak, " + Math.min(answered + 1, shown.length) + "/" + shown.length;
       const answeredNow = () => shown.filter((item) => draft.answers[item.id]).length;
       main.setAttribute("data-state", draft.error ? "seviye:hata" : isParent ? "seviye:veli" : "seviye:soru");
       main.innerHTML = head + bar(barPercent(quiz)) +
         "<p class=\"level-counter\" data-test=\"seviye-sayac\" role=\"status\">" + ui.esc(counterText(answeredNow())) + "</p>" +
-        (isParent ? "" : "<p class=\"teacher-line\" data-test=\"hoca-satiri\">" + (mvp ? "Antrenör sizi aramadan önce bu cevaplara bakar." : "Hocanız bu cevaplarla tanışma dersini hazırlar.") + "</p>") +
-        "<form id=\"level-form\" data-step=\"" + stepId + "\" novalidate>" + shown.map((question) => questionHtml(question, !isParent)).join("") +
-        (draft.error ? "<p class=\"field-error\" id=\"level-error\" role=\"alert\">" + missing + " soru boş." + (isParent ? "" : " Cevabı bilmiyorsa Bilmiyorum seçin.") + "</p>" : "") +
+        (isParent || mvp ? "" : "<p class=\"teacher-line\" data-test=\"hoca-satiri\">Hocanız bu cevaplarla tanışma dersini hazırlar.</p>") +
+        "<form id=\"level-form\" data-step=\"" + stepId + "\" novalidate>" + visible.map((question) => questionHtml(question, !isParent)).join("") +
+        (draft.error ? "<p class=\"field-error\" id=\"level-error\" role=\"alert\">" + (mvp ? "Bir seçenek seçin." : missing + " soru boş.") + (isParent ? "" : " Cevabı bilmiyorsa Bilmiyorum seçin.") + "</p>" : "") +
         "<div class=\"submit-row\">" + ui.button(isParent ? "Devam" : "Sonraki", { type: "submit", id: "level-submit" }) + "</div></form>";
       const form = main.querySelector("#level-form");
       form.addEventListener("change", (event) => {
         if (event.target.type !== "radio") return;
         draft.answers[event.target.name] = event.target.value;
+        draft.error = false;
+        const warning = main.querySelector("#level-error");
+        if (warning) warning.remove();
         const percent = barPercent(quiz);
         const fill = main.querySelector(".level-bar");
         fill.setAttribute("aria-valuenow", String(percent));
@@ -248,6 +271,12 @@ globalThis.App.levelUi = (function () {
       });
       form.addEventListener("submit", (event) => {
         event.preventDefault();
+        if (mvp && draft.answers[visible[0].id] && rules.unansweredCount(shown, draft.answers) > 0) {
+          draft.error = false;
+          App.router.render();
+          window.scrollTo(0, 0);
+          return;
+        }
         if (rules.unansweredCount(shown, draft.answers) > 0) {
           draft.error = true;
           App.router.render();
