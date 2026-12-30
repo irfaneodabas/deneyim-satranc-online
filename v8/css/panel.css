@@ -488,3 +488,28 @@
   font-weight: 700;
   text-align: right;
 }
+
+.panel-news {
+  border-color: var(--ink);
+}
+
+.panel-saved {
+  color: var(--green-dark);
+  font-size: var(--fs-s);
+  white-space: nowrap;
+}
+
+.panel-past .btn {
+  margin-top: var(--space-1);
+}
+
+.panel-past .panel-card {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.panel-next .panel-wait + .btn,
+.panel-past .panel-main {
+  width: 100%;
+}
