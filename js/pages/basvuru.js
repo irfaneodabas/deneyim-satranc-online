@@ -22,7 +22,7 @@ globalThis.App = globalThis.App || {};
 
   function month(group) {
     const ui = App.ui;
-    return "<section class=\"card\" data-test=\"ilk-ay\"><h2>İlk ayda ne öğrenir?</h2><ol class=\"mvp-weeks\">" +
+    return "<section class=\"card\" data-test=\"ilk-ay\"><h2>Yeni başlayan ilk ayda ne öğrenir?</h2><ol class=\"mvp-weeks\">" +
       group.firstMonth.map((topic, index) => "<li><span>" + (index + 1) + ". hafta</span><strong>" + ui.esc(topic) + "</strong></li>").join("") + "</ol>" +
       "<p class=\"mvp-goal\">" + ui.esc(group.firstMonthGoal) + "</p><p>" + ui.draftTag("Taslak, Fatih Hoca onaylayacak") + "</p></section>";
   }
@@ -52,20 +52,6 @@ globalThis.App = globalThis.App || {};
       "<ul class=\"mvp-ticks\" data-test=\"guven\">" + App.data.club.trust.map((line) => "<li>" + ui.esc(line) + "</li>").join("") + "</ul></section>";
   }
 
-  function groupCard(group) {
-    const ui = App.ui;
-    const chips = [group.minAge + "-" + group.maxAge + " yaş", group.levelName, group.minSize + "-" + group.maxSize + " çocuk"];
-    return "<section class=\"card mvp-group\"><p class=\"mvp-open\" data-test=\"durum\">Başvuru alınıyor</p>" +
-      "<h2 class=\"mvp-when\">" + ui.esc(group.when) + "</h2>" +
-      "<p class=\"mvp-length\">" + group.minutes + " dakika · canlı · online</p>" +
-      "<ul class=\"mvp-chips\">" + chips.map((chip) => "<li>" + ui.esc(chip) + "</li>").join("") + "</ul>" +
-      "<div class=\"mvp-pay\" data-test=\"ucret\"><p class=\"mvp-amount\">" + ui.money(group.monthlyKurus) + "<span> / ay</span></p>" +
-      "<p class=\"mvp-per\">Ayda " + group.lessonsPerMonth + " ders · " + ui.esc(group.coach) + "</p></div>" +
-      ui.button("Ön başvuru yap", { href: "#basvuru", "data-test": "basvur" }) +
-      ui.button("Önce ücretsiz seviye tespiti", { href: "#seviye", kind: "ghost", "data-test": "seviye-git" }) +
-      "<p class=\"mvp-quiet\" data-test=\"odeme-yok\">Kart istenmez. Şimdi ödeme yok.</p></section>";
-  }
-
   function steps(group) {
     const items = [
       ["Ön başvuru yaparsınız", "2 dakika sürer."],
@@ -85,8 +71,11 @@ globalThis.App = globalThis.App || {};
       const group = App.data.firstGroup;
       main.setAttribute("data-state", "ana");
       main.innerHTML = hero() +
-        "<div class=\"mvp-grid\">" + groupCard(group) +
-        "<div class=\"mvp-side\">" + steps(group) + month(group) +
+        "<section class=\"mvp-block\"><h2>Gruplar</h2>" + App.groupUi.price() + App.groupUi.levels() +
+        "<div class=\"actions\">" + ui.button("Ön başvuru yap", { href: "#basvuru", "data-test": "basvur" }) + ui.button("Önce ücretsiz seviye tespiti", { href: "#seviye", kind: "ghost", "data-test": "seviye-git" }) + "</div>" +
+        "<p class=\"mvp-quiet\" data-test=\"odeme-yok\">Kart istenmez. Şimdi ödeme yok.</p></section>" +
+        "<div class=\"mvp-grid\"><div class=\"mvp-side\">" + steps(group) + "</div>" +
+        "<div class=\"mvp-side\">" + month(group) +
         ui.card(
           "<h2>Bire bir ders</h2><p>Bire bir isterseniz formda işaretleyin. Sizi arar, gün ve saati birlikte belirleriz.</p>" +
           ui.button("Bire bir için başvur", { href: "#basvuru", kind: "ghost", "data-test": "birebir" }),
@@ -96,8 +85,9 @@ globalThis.App = globalThis.App || {};
         App.store.setSession({ applyFormat: "birebir" });
       });
       main.querySelector("[data-test=basvur]").addEventListener("click", () => {
-        App.store.setSession({ applyFormat: "grup" });
+        App.store.setSession({ applyFormat: "grup", applyGroup: null });
       });
+      App.groupUi.bind(main);
     },
   });
 
@@ -113,9 +103,11 @@ globalThis.App = globalThis.App || {};
     return profile.level === "baslangic" ? "taslar" : "oyun";
   }
 
-  function groupStrip(group) {
+  function groupSelect(chosen) {
     const ui = App.ui;
-    return "<ul class=\"mvp-chips mvp-strip\" data-test=\"grup-ozet\"><li>" + ui.esc(group.when) + "</li><li>" + group.minAge + "-" + group.maxAge + " yaş</li><li>" + ui.money(group.monthlyKurus) + " / ay</li></ul>";
+    const options = App.data.groupLevels.map((level) => "<optgroup label=\"" + ui.esc(level.name) + "\">" +
+      App.data.groups.filter((item) => item.level === level.id).map((item) => "<option value=\"" + item.id + "\"" + (item.id === chosen ? " selected" : "") + ">" + ui.esc(item.day + " " + item.start) + "</option>").join("") + "</optgroup>").join("");
+    return "<div data-test=\"grup-sec\">" + ui.field("Hangi grup?", "<select name=\"group\"><option value=\"\">Antrenör önersin</option>" + options + "</select>") + "</div>";
   }
 
   App.router.register({
@@ -134,7 +126,7 @@ globalThis.App = globalThis.App || {};
         : levelCards();
       main.setAttribute("data-state", "basvuru:form");
       main.innerHTML = "<header class=\"page-head mvp-head\"><h1>Ön başvuru</h1><p class=\"mvp-open\">Kart istenmez · 2 dakika</p></header>" +
-        "<div class=\"mvp-form\">" + groupStrip(group) + ui.card(
+        "<div class=\"mvp-form\"><ul class=\"mvp-chips mvp-strip\" data-test=\"grup-ozet\"><li>" + ui.money(group.monthlyKurus) + " / ay</li><li>Haftada 1 ders</li><li>" + group.minSize + "-" + group.maxSize + " çocuk</li></ul>" + ui.card(
           "<form id=\"apply-form\" novalidate>" +
           ui.field("Adınız soyadınız", "<input name=\"name\" autocomplete=\"name\" required>") +
           ui.field("Cep telefonu", "<input name=\"phone\" type=\"tel\" autocomplete=\"tel\" inputmode=\"tel\" placeholder=\"05xx xxx xx xx\" required>") +
@@ -142,6 +134,7 @@ globalThis.App = globalThis.App || {};
             years.map((year) => "<option value=\"" + year + "\">" + year + "</option>").join("") + "</select>") +
           levelBlock +
           "<div class=\"mvp-two\">" + choice("format", "Ders türü", rules.APPLY_FORMATS.map((id) => [id, formatLabels[id]]), format) + "</div>" +
+          groupSelect(App.store.session().applyGroup || "") +
           ui.field("Şehir (isteğe bağlı)", "<input name=\"city\" autocomplete=\"address-level2\" maxlength=\"40\">") +
           "<div class=\"mvp-two\">" + choice("tournament", "Turnuvaya katıldı mı? (isteğe bağlı)", rules.APPLY_TOURNAMENT.map((id) => [id, tournamentLabels[id]]), null) + "</div>" +
           "<div data-test=\"ukd\" hidden><div class=\"mvp-three\">" + choice("ukd", "UKD puanı var mı?", rules.APPLY_UKD.map((id) => [id, ukdLabels[id]]), null) + "</div>" +
@@ -151,6 +144,13 @@ globalThis.App = globalThis.App || {};
           "<p class=\"mvp-quiet\"><a href=\"#aydinlatma\">Aydınlatma metni</a></p>" +
           "</form>",
         ) + "</div>";
+      const groupBox = main.querySelector("[data-test=grup-sec]");
+      groupBox.hidden = format !== "grup";
+      main.querySelectorAll("[name=format]").forEach((input) => {
+        input.addEventListener("change", () => {
+          groupBox.hidden = input.value !== "grup";
+        });
+      });
       const ukdBox = main.querySelector("[data-test=ukd]");
       const ratingBox = main.querySelector("[data-test=ukd-puan]");
       main.querySelectorAll("[name=tournament]").forEach((input) => {
@@ -172,6 +172,7 @@ globalThis.App = globalThis.App || {};
           birthYear: values.birthYear,
           level: profile ? levelFromTest(profile) : values.level || "",
           format: values.format || "",
+          group: App.groupUi.byId(values.group) ? App.groupUi.label(App.groupUi.byId(values.group)) : "Antrenör önersin",
           city: values.city || "",
           tournament: values.tournament || "",
           ukd: values.ukd || "",
@@ -184,7 +185,7 @@ globalThis.App = globalThis.App || {};
         }
         if (profile) result.application.test = ui.levelLabel(profile.level) + (profile.path === "hic" ? "" : ", " + profile.correct + "/" + profile.total);
         const done = () => {
-          App.store.setSession({ application: result.application, applyFormat: null });
+          App.store.setSession({ application: result.application, applyFormat: null, applyGroup: null });
           App.router.go("basvuru-alindi");
         };
         const endpoint = App.data.applyEndpoint;
@@ -207,9 +208,8 @@ globalThis.App = globalThis.App || {};
   });
 
   function summary(application) {
-    const group = App.data.firstGroup;
     if (application.format === "birebir") return "Bire bir ders";
-    if (App.rules.applicationFits(application, group, App.store.now())) return group.when;
+    if (application.group && application.group !== "Antrenör önersin") return application.group;
     return "Size uygun grubu birlikte konuşacağız";
   }
 

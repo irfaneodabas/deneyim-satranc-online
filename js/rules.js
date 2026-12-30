@@ -719,6 +719,7 @@ globalThis.App.rules = (function () {
   const APPLY_TOURNAMENT = ["evet", "hayir"];
   const APPLY_UKD = ["yok", "var", "bilmiyorum"];
   const APPLY_MAX_CITY = 40;
+  const APPLY_MAX_GROUP = 60;
   const APPLY_MIN_AGE = 4;
   const APPLY_MAX_AGE = 12;
 
@@ -742,13 +743,14 @@ globalThis.App.rules = (function () {
     if (APPLY_LEVELS.indexOf(level) === -1) errors.push("seviye");
     if (APPLY_FORMATS.indexOf(format) === -1) errors.push("tur");
     const city = String(fields.city || "").trim();
+    const group = format === "grup" ? String(fields.group || "").slice(0, APPLY_MAX_GROUP) : "";
     const tournament = APPLY_TOURNAMENT.indexOf(fields.tournament) === -1 ? "" : fields.tournament;
     const ukd = tournament === "evet" && APPLY_UKD.indexOf(fields.ukd) !== -1 ? fields.ukd : "";
     const ukdRating = ukd === "var" ? String(fields.ukdRating || "").trim() : "";
     if (city.length > APPLY_MAX_CITY) errors.push("sehir");
     if (ukdRating && !/^\d{3,4}$/.test(ukdRating)) errors.push("ukdPuan");
     if (errors.length) return { ok: false, errors };
-    return { ok: true, application: { name, phone, birthYear, level, format, city, tournament, ukd, ukdRating, createdAt: now.toISOString() } };
+    return { ok: true, application: { name, phone, birthYear, level, format, group, city, tournament, ukd, ukdRating, createdAt: now.toISOString() } };
   }
 
   function applicationFits(application, group, now) {

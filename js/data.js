@@ -296,14 +296,38 @@ globalThis.App.data = (function () {
     minutes: 40,
     minSize: 2,
     maxSize: 4,
-    monthlyKurus: 350000,
+    monthlyKurus: 450000,
     lessonsPerMonth: 4,
     coach: "Deneyim Satranç antrenörü",
     firstMonth: ["Tahta ve taşlar", "Piyon ve kale", "Fil ve vezir", "At ve şah"],
     firstMonthGoal: "Ay sonunda bütün taşları kendi başına doğru oynatır.",
   };
 
+  const groupLevels = [
+    { id: "yeni", name: "Yeni başlayan", who: "Hiç oynamadı, taşları yeni tanıyacak", minAge: 5, maxAge: 7, minutes: 40 },
+    { id: "taslar", name: "Taşları bilen", who: "Taşların nasıl gittiğini biliyor", minAge: 6, maxAge: 9, minutes: 50 },
+    { id: "oyun", name: "Oyun oynayan", who: "Kuralları biliyor, oyunu bitirebiliyor", minAge: 7, maxAge: 10, minutes: 50 },
+  ];
+
+  const groups = [
+    { id: "yeni-cmt", level: "yeni", day: "Cumartesi", start: "10:00" },
+    { id: "yeni-paz", level: "yeni", day: "Pazar", start: "10:00" },
+    { id: "taslar-cmt", level: "taslar", day: "Cumartesi", start: "11:00" },
+    { id: "taslar-sal", level: "taslar", day: "Salı", start: "18:30" },
+    { id: "oyun-paz", level: "oyun", day: "Pazar", start: "11:00" },
+    { id: "oyun-per", level: "oyun", day: "Perşembe", start: "18:30" },
+  ];
+
+  const coaches = [
+    { name: "Fatih Türk", title: "Antrenör", photo: "" },
+    { name: "Ceferli Babek", title: "CM, antrenör", photo: "img/kadro/1786282797347_zhs5tw.jpeg" },
+    { name: "Mustafa Yelken", title: "CM, antrenör", photo: "img/kadro/1786281963693_5y61ea.jpeg" },
+    { name: "Yakup Eryiğit", title: "Antrenör", photo: "img/kadro/1784884038080_rik858.jpg" },
+    { name: "İsa Orhan Gülerer", title: "Alt yapı sorumlusu", photo: "img/kadro/1786462621992_zchqx3.jpeg" },
+    { name: "Çağdaş Karadağ", title: "Antrenör", photo: "img/kadro/1786557635482_tzilao.jpeg" },
+  ];
+
   const applyEndpoint = "https://script.google.com/macros/s/AKfycbwV8h7ubShzl_awQbiR0TpSidMKrsqmvVVEsv30zbnv2fs7dHgNa0Q8X4dd9eYcOjgoYQ/exec";
 
-  return { SCHEMA, club, levels, areas, quiz, courses, piyon, shop, piyonQuota, seed, firstGroup, applyEndpoint };
+  return { SCHEMA, club, levels, areas, quiz, courses, piyon, shop, piyonQuota, seed, firstGroup, groupLevels, groups, coaches, applyEndpoint };
 })();

@@ -406,7 +406,7 @@ globalThis.App.shell = (function () {
     const c = App.data.club.contact;
     return "<div class=\"footer-inner\">" +
       "<div><p class=\"logo logo-small\">DENEYİM <span>SATRANÇ</span></p><p>" + ui.esc(App.data.club.name) + "</p><p>" + ui.esc(c.address) + "</p>" +
-      "<ul class=\"footer-links\"><li><a href=\"#basvuru\">Ön başvuru</a></li><li><a href=\"#aydinlatma\">Aydınlatma metni</a></li></ul></div>" +
+      "<ul class=\"footer-links\"><li><a href=\"#gruplar\">Gruplar</a></li><li><a href=\"#antrenorler\">Antrenörler</a></li><li><a href=\"#seviye\">Seviye tespiti</a></li><li><a href=\"#basvuru\">Ön başvuru</a></li><li><a href=\"#aydinlatma\">Aydınlatma metni</a></li></ul></div>" +
       "<ul class=\"contact\">" +
       "<li>Telefon: <a href=\"" + c.phoneHref + "\">" + ui.esc(c.phone) + "</a></li>" +
       "<li>WhatsApp: <a href=\"" + c.whatsappHref + "\" target=\"_blank\" rel=\"noopener\">" + ui.esc(c.whatsapp) + "</a></li>" +
@@ -418,7 +418,10 @@ globalThis.App.shell = (function () {
     const applying = name === "basvuru" || name === "basvuru-alindi";
     document.body.classList.add("is-mvp");
     document.getElementById("rolebar").innerHTML = "";
-    document.getElementById("nav").innerHTML = applying ? "" : "<div class=\"account\"><a class=\"btn btn-small btn-primary\" href=\"#basvuru\" data-test=\"ust-basvuru\">Ön başvuru</a></div>";
+    const links = [["ana", "Ana sayfa"], ["gruplar", "Gruplar"], ["antrenorler", "Antrenörler"], ["seviye", "Seviye tespiti"]];
+    document.getElementById("nav").innerHTML = "<div class=\"mvp-nav\" data-test=\"menu\">" +
+      links.map(([id, text]) => "<a href=\"#" + id + "\"" + (id === name ? " aria-current=\"page\"" : "") + ">" + text + "</a>").join("") + "</div>" +
+      (applying ? "" : "<div class=\"account\"><a class=\"btn btn-small btn-primary\" href=\"#basvuru\" data-test=\"ust-basvuru\">Ön başvuru</a></div>");
     const bar = document.getElementById("tabbar");
     if (bar) bar.innerHTML = "";
     const foot = document.getElementById("footer");
