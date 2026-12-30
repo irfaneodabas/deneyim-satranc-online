@@ -2630,10 +2630,6 @@ h2 {
   padding-bottom: 76px;
 }
 
-.btn:active {
-  transform: scale(0.97);
-}
-
 .hint[open] > p {
   animation: pop-in var(--dur-med) var(--ease-enter);
 }

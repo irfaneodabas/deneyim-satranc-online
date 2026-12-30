@@ -4,15 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Deneyim Satranç Online</title>
-<meta name="claude:search" content="Deneyim Satranç Spor Kulübü'nün online satranç ders sitesinin tıklanabilir demosu. Veli fiyatları görür, ders seçer, e-posta koduyla girer, paket alır, ders ayırır, Meet linkini ve onay e-postasını görür; hoca ders açar, yoklama alır ve iptal eder; yönetici hoca ekler, veli arar ve krediyi düzeltir. Ziyaretçi girişsiz gezer ve ücretsiz tanışma isteği bırakır. Kulübün Piyon satranç oyunu için erken erişim listesi var. Her rolün ekran ekran akış haritası flows.html sayfasında.">
+<meta name="description" content="5-10 yaş için canlı online satranç dersi. En çok 4 çocukluk grup ya da bire bir. Bursa'dan Deneyim Satranç Spor Kulübü'nün antrenörleriyle.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="tr_TR">
+<meta property="og:site_name" content="Deneyim Satranç Online">
+<meta property="og:title" content="Çocuklar için online satranç dersi">
+<meta property="og:description" content="5-10 yaş için canlı online satranç dersi. En çok 4 çocukluk grup ya da bire bir. Bursa'dan Deneyim Satranç Spor Kulübü'nün antrenörleriyle.">
+<meta property="og:url" content="https://irfaneodabas.github.io/deneyim-satranc-online/">
+<meta property="og:image" content="https://irfaneodabas.github.io/deneyim-satranc-online/img/paylasim.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="img/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap"></noscript>
 <link rel="stylesheet" href="css/site.css">
 <link rel="stylesheet" href="css/fx.css">
 <link rel="stylesheet" href="css/v5.css">
 <link rel="stylesheet" href="css/mvp.css">
+<link rel="stylesheet" href="css/press.css">
+<link rel="stylesheet" href="css/icerik.css">
+<link rel="stylesheet" href="css/panel.css">
 </head>
 <body>
 <div class="rolebar" id="rolebar"></div>
@@ -22,58 +36,14 @@
 <div class="nav" id="nav"></div>
 </div>
 </header>
+<nav class="menu-panel" id="menu-panel" aria-label="Menü" hidden></nav>
 <div class="flash" id="flash" role="status" aria-live="polite"></div>
 <main id="app" tabindex="-1"></main>
 <footer class="footer" id="footer"></footer>
-<div class="sabit" id="sabit" hidden></div>
+<div class="sabit" id="sabit" data-fixed-bottom hidden></div>
 <nav class="tabbar" id="tabbar" aria-label="Alt menü"></nav>
-<svg class="sprite" aria-hidden="true" focusable="false"><symbol id="sym-knight" viewBox="0 0 100 100"><path d="M26 90h50v-8l-6-3c1-14 6-25 4-38C72 25 61 15 46 13l-3-7-6 8c-6 2-10 7-13 13l-9 15c-2 4 0 8 5 8l7-3c5-1 9-2 13-4-2 10-9 18-12 28l2 8z"/><circle cx="40" cy="30" r="3.2" class="piece-eye"/></symbol><symbol id="sym-rook" viewBox="0 0 100 100"><path d="M24 90h52v-9l-6-4-3-37 7-6V14H62v9h-6v-9H44v9h-6v-9H26v20l7 6-3 37-6 4z"/></symbol><symbol id="sym-pawn" viewBox="0 0 100 100"><path d="M28 90h44v-8l-8-5c-3-10-4-19-3-27h6v-7h-7a13 13 0 1 0-20 0h-7v7h6c1 8 0 17-3 27l-8 5z"/></symbol><symbol id="sym-bishop" viewBox="0 0 100 100"><path d="M26 90h48v-8l-7-4-4-22c6-5 8-12 5-20L55 24l-9 14 4 3 8-11c2 5 1 11-4 15H39c-6-6-5-14 2-21l9-10 0-2a5 5 0 1 0-4 0l-1 2C36 23 30 32 33 43c1 6 3 10 4 13l-4 22-7 4z"/></symbol><symbol id="sym-star" viewBox="0 0 100 100"><path d="M50 10l11 25 27 3-20 18 6 27-24-14-24 14 6-27-20-18 27-3z"/></symbol></svg>
+<svg class="sprite" aria-hidden="true" focusable="false"><symbol id="sym-knight" viewBox="0 0 100 100"><path d="M26 90h50v-8l-6-3c1-14 6-25 4-38C72 25 61 15 46 13l-3-7-6 8c-6 2-10 7-13 13l-9 15c-2 4 0 8 5 8l7-3c5-1 9-2 13-4-2 10-9 18-12 28l2 8z"/><circle cx="40" cy="30" r="3.2" class="piece-eye"/></symbol><symbol id="sym-rook" viewBox="0 0 100 100"><path d="M24 90h52v-9l-6-4-3-37 7-6V14H62v9h-6v-9H44v9h-6v-9H26v20l7 6-3 37-6 4z"/></symbol><symbol id="sym-pawn" viewBox="0 0 100 100"><path d="M28 90h44v-8l-8-5c-3-10-4-19-3-27h6v-7h-7a13 13 0 1 0-20 0h-7v7h6c1 8 0 17-3 27l-8 5z"/></symbol><symbol id="sym-bishop" viewBox="0 0 100 100"><path d="M26 90h48v-8l-7-4-4-22c6-5 8-12 5-20L55 24l-9 14 4 3 8-11c2 5 1 11-4 15H39c-6-6-5-14 2-21l9-10 0-2a5 5 0 1 0-4 0l-1 2C36 23 30 32 33 43c1 6 3 10 4 13l-4 22-7 4z"/></symbol><symbol id="sym-queen" viewBox="0 0 100 100"><path d="M28 90h44v-9l-5-4 14-42-17 15-5-30-9 27-9-27-5 30-17-15 14 42-5 4z"/><circle cx="19" cy="31" r="5"/><circle cx="41" cy="16" r="5"/><circle cx="59" cy="16" r="5"/><circle cx="81" cy="31" r="5"/></symbol><symbol id="sym-king" viewBox="0 0 100 100"><path d="M28 90h44v-9l-5-4 2-8c12-6 16-14 15-22-2-10-15-13-29-3V31h9v-9h-9v-9H45v9h-9v9h9v13c-14-10-27-7-29 3-1 8 3 16 15 22l2 8-5 4z"/></symbol><symbol id="sym-star" viewBox="0 0 100 100"><path d="M50 10l11 25 27 3-20 18 6 27-24-14-24 14 6-27-20-18 27-3z"/></symbol></svg>
 <div id="dialog" hidden></div>
-<script src="js/rules.js"></script>
-<script src="js/data.js"></script>
-<script src="js/store.js"></script>
-<script src="js/auth.js"></script>
-<script src="js/pay.js"></script>
-<script src="js/checkout.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/router.js"></script>
-<script src="js/pages/shell.js"></script>
-<script src="js/pages/tanitim.js"></script>
-<script src="js/pages/dersler.js"></script>
-<script src="js/pages/ders.js"></script>
-<script src="js/pages/giris.js"></script>
-<script src="js/pages/hesap.js"></script>
-<script src="js/pages/fiyatlar.js"></script>
-<script src="js/pages/magaza.js"></script>
-<script src="js/pages/odeme.js"></script>
-<script src="js/pages/odeme-linki.js"></script>
-<script src="js/pages/onay.js"></script>
-<script src="js/pages/derslerim.js"></script>
-<script src="js/pages/bildirimler.js"></script>
-<script src="js/pages/yardim.js"></script>
-<script src="js/pages/piyon.js"></script>
-<script src="js/pages/hocalar.js"></script>
-<script src="js/pages/tanisma.js"></script>
-<script src="js/pages/aydinlatma.js"></script>
-<script src="js/pages/iptal.js"></script>
-<script src="js/pages/hoca-dersler.js"></script>
-<script src="js/pages/hoca-profil.js"></script>
-<script src="js/pages/hoca-ders-ac.js"></script>
-<script src="js/pages/hoca-ders.js"></script>
-<script src="js/pages/yonetim-hocalar.js"></script>
-<script src="js/pages/yonetim-veliler.js"></script>
-<script src="js/pages/yonetim-veli.js"></script>
-<script src="js/pages/seviye.js"></script>
-<script src="js/pages/kurslar.js"></script>
-<script src="js/pages/kurs.js"></script>
-<script src="js/pages/kurs-kayit.js"></script>
-<script src="js/pages/talep.js"></script>
-<script src="js/pages/hoca-musaitlik.js"></script>
-<script src="js/pages/hoca-talepler.js"></script>
-<script src="js/pages/yonetim-odemeler.js"></script>
-<script src="js/pages/oneri.js"></script>
-<script src="js/pages/gruplar.js"></script>
-<script src="js/pages/basvuru.js"></script>
-<script src="js/fx.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

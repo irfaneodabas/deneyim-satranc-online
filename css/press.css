@@ -1,0 +1,105 @@
+.btn,
+.home-answer,
+.home-test,
+.slot,
+.pick,
+.slot-card,
+button.coach,
+.coach-close,
+.menu-toggle,
+.faq summary,
+.plan-more summary {
+  --press: on;
+  --lip: 0px;
+  --lip-ink: var(--line-strong);
+  touch-action: manipulation;
+}
+
+main .btn,
+.topbar .btn,
+.menu-panel .btn,
+.home-test {
+  --lip: 3px;
+  --lip-ink: var(--ink);
+}
+
+.btn {
+  --lip-ink: var(--ink);
+}
+
+.home-answer,
+.slot-card,
+.pick,
+.quiz-options .slot {
+  --lip: 3px;
+}
+
+.slot-card input:checked + span,
+.pick input:checked + span,
+.quiz-options .slot:has(input:checked) {
+  --lip: 4px;
+  --lip-ink: var(--green-deep);
+}
+
+.lesson-offers .pick input:checked + span {
+  --lip: 0px;
+  --lip-ink: var(--ink);
+}
+
+button.coach {
+  --lip: 4px;
+  --lip-ink: var(--ink);
+}
+
+.coach-close,
+.faq summary,
+.plan-more summary {
+  --lip-ink: transparent;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn,
+  .home-answer,
+  .home-test,
+  .slot,
+  .pick,
+  .slot-card,
+  button.coach,
+  .coach-close,
+  .menu-toggle,
+  .faq summary,
+  .plan-more summary {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :is(.btn, .home-answer, .home-test, .slot, button.coach, .coach-close, .menu-toggle, .faq summary, .plan-more summary, .pick > span, .slot-card > span) {
+    transition: transform 140ms var(--ease-standard), box-shadow 140ms var(--ease-standard), background-color 140ms var(--ease-standard), border-color 140ms var(--ease-standard), color 140ms var(--ease-standard);
+  }
+
+  :is(.btn, .home-answer, .home-test, .slot, button.coach, .coach-close, .menu-toggle, .faq summary, .plan-more summary):is(:hover, .is-pressed)::after {
+    content: "";
+    position: absolute;
+    inset: -8px 0;
+  }
+
+  .faq summary:is(:hover, .is-pressed)::after {
+    inset: -2px 0;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :is(.btn, .home-answer, .home-test, .slot, button.coach, .coach-close, .menu-toggle, .faq summary, .plan-more summary):not(:disabled, [aria-disabled="true"]):hover,
+  :is(.pick, .slot-card):hover > input:enabled + span {
+    box-shadow: 0 calc(var(--lip) + 2px) 0 var(--lip-ink);
+    transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.btn, .home-answer, .home-test, .slot, button.coach, .coach-close, .menu-toggle, .faq summary, .plan-more summary):not(:disabled, [aria-disabled="true"]).is-pressed,
+  :is(.pick, .slot-card).is-pressed > input:enabled + span {
+    box-shadow: 0 0 0 var(--lip-ink);
+    transform: translateY(max(var(--lip), 2px));
+    transition-duration: 60ms;
+  }
+}
