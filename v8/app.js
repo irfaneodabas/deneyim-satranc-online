@@ -2332,12 +2332,11 @@ globalThis.App.data = (function () {
   ];
 
   const home = {
-    title: "Online satranç dersi",
-    lead: "Seviyeyi ve saati seçin, ön başvuru yapın. Antrenör sizi arar.",
+    title: "Çocuklar için online satranç",
     facts: [
-      { icon: "screen", value: "Canlı ders", label: "evinizden" },
-      { icon: "group", value: "", label: "aynı seviyede" },
-      { icon: "chat", value: "WhatsApp notu", label: "her dersten sonra" },
+      { icon: "live", value: "Canlı" },
+      { icon: "group", value: "" },
+      { icon: "note", value: "Ders notu" },
     ],
     test: { title: "Ücretsiz seviye testi", note: "Emin değilseniz buradan başlayın" },
     payNote: "Şimdi ödeme yok.",
@@ -8974,9 +8973,9 @@ globalThis.App = globalThis.App || {};
   const FORM_KEYS = ["childName", "birthYear", "childConsent", "whatsappConsent", "name", "phone", "email", "callDay", "callTime"];
 
   const FACT_ICONS = {
-    screen: "<rect x=\"3\" y=\"4\" width=\"18\" height=\"12\" rx=\"2\"/><path d=\"M8 20h8M12 16v4\"/>",
-    chat: "<path d=\"M4 20l1.300-4A8 8 0 1 1 8.200 18.900z\"/><path d=\"M9 10.500h6M9 13.500h4\"/>",
-    group: "<circle cx=\"9\" cy=\"8\" r=\"3\"/><path d=\"M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6\"/><circle cx=\"17\" cy=\"9\" r=\"2.5\"/><path d=\"M16 14.2c2.9.3 5 2.7 5 5.800\"/>",
+    live: "<circle cx=\"12\" cy=\"12\" r=\"2.2\"/><path d=\"M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.6 19.4a10.5 10.5 0 0 1 0-14.8M19.4 4.6a10.5 10.5 0 0 1 0 14.8\"/>",
+    group: "<circle cx=\"6.5\" cy=\"4.5\" r=\"2.3\"/><path d=\"M2.3 11.2a4.2 3.4 0 0 1 8.4 0\"/><circle cx=\"17.5\" cy=\"4.5\" r=\"2.3\"/><path d=\"M13.3 11.2a4.2 3.4 0 0 1 8.4 0\"/><circle cx=\"6.5\" cy=\"15.3\" r=\"2.3\"/><path d=\"M2.3 22a4.2 3.4 0 0 1 8.4 0\"/><circle cx=\"17.5\" cy=\"15.3\" r=\"2.3\"/><path d=\"M13.3 22a4.2 3.4 0 0 1 8.4 0\"/>",
+    note: "<path d=\"M14.5 2.5h-8a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-12zM14.5 2.5v5h5M8.5 12.5h7M8.5 16.5h4.5\"/>",
   };
 
   const LEVEL_SCENES = ["hic", "taslar", "oyun"];
@@ -8997,19 +8996,11 @@ globalThis.App = globalThis.App || {};
       const level = App.data.groupLevels.find((entry) => entry.applyLevel === item.applyLevel);
       return "<li><a class=\"home-answer tap-fill\" href=\"#dersler\" data-offer=\"" + ui.esc(item.id) + "\">" + levelScene(item.applyLevel) + "<span class=\"home-label\">" + ui.esc(level.answer) + "</span></a></li>";
     }).join("");
-    const guarantee = App.rules.guaranteeLine(home, App.rules.draftsOn(globalThis.location));
-    const start = App.rules.firstStart(offers);
     const facts = home.facts.map((fact) =>
-      "<li><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\">" + FACT_ICONS[fact.icon] + "</svg>" +
-      "<strong>" + ui.esc(fact.value || "En çok " + offer.maxSize + " çocuk") + "</strong><span>" + ui.esc(fact.label) + "</span></li>").join("");
-    return App.groupUi.stepBar(0) + "<section class=\"home-first" + (guarantee ? " has-guarantee" : "") + "\" data-test=\"ilk-ekran\"><div class=\"home-intro\"><div class=\"home-say\"><div><h1>" + ui.esc(home.title) + "</h1>" +
-      "<p class=\"home-lead\" data-test=\"ne-yapacak\">" + ui.esc(home.lead) + "</p></div>" +
-      "<img class=\"home-art\" src=\"" + ui.esc(home.art) + "\" alt=\"\" width=\"337\" height=\"400\"></div>" +
-      "<ul class=\"home-facts\" data-test=\"etiketler\">" + facts + "</ul>" +
-      "<div class=\"home-price\"><p class=\"home-offer\" data-test=\"ucret\"><span>Grupta ders başına</span> <strong>" + ui.money(App.rules.monthlyLessonKurus(offer)) + "</strong></p>" +
-      "<p class=\"home-total\" data-test=\"ucret-toplam\"><span>Ayda " + offer.lessonsPerMonth + " canlı ders</span> <strong>Toplam " + ui.money(offer.monthlyKurus) + "</strong></p>" +
-      (start ? "<p class=\"home-start\" data-test=\"ilk-ders\">İlk dersler " + ui.esc(ui.onDayMonth(start)) + " başlıyor</p>" : "") +
-      (guarantee ? "<p class=\"home-guarantee\" data-test=\"guvence\">" + ui.esc(guarantee) + "</p>" : "") + "</div></div>" +
+      "<li><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\">" + FACT_ICONS[fact.icon] + "</svg>" +
+      "<strong>" + ui.esc(fact.value || "En çok " + offer.maxSize + " çocuk") + "</strong></li>").join("");
+    return App.groupUi.stepBar(0) + "<section class=\"home-first\" data-test=\"ilk-ekran\"><div class=\"home-intro\"><div class=\"home-hero\" data-test=\"baslik\"><img class=\"home-art\" src=\"" + ui.esc(home.art) + "\" alt=\"\" width=\"337\" height=\"400\"><h1>" + ui.esc(home.title) + "</h1></div>" +
+      "<ul class=\"home-facts\" data-test=\"etiketler\">" + facts + "</ul></div>" +
       "<div class=\"home-ask\" role=\"group\" aria-labelledby=\"home-ask\"><h2 id=\"home-ask\">" + ui.esc(home.question) + "</h2><ul class=\"home-answers\">" + answers + "</ul>" +
       "<a class=\"home-test tap-fill\" href=\"#seviye\" data-test=\"seviye-git\"><span><strong>" + ui.esc(home.test.title) + "</strong> <small>" + ui.esc(home.test.note) + "</small></span>" +
       "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14M13 6l6 6-6 6\"/></svg></a></div><p class=\"home-pay\" data-test=\"odeme-yok\">" + ui.esc(home.payNote) + "</p></section>";
@@ -9017,6 +9008,10 @@ globalThis.App = globalThis.App || {};
 
   function formats(group) {
     const ui = App.ui;
+    const guarantee = App.rules.guaranteeLine(App.data.home, App.rules.draftsOn(globalThis.location));
+    const start = App.rules.firstStart(App.groupUi.curriculum());
+    const groupNotes = (guarantee ? "<p class=\"format-guarantee\" data-test=\"guvence\">" + ui.esc(guarantee) + "</p>" : "") +
+      (start ? "<p data-test=\"ilk-ders\">İlk dersler " + ui.esc(ui.onDayMonth(start)) + "</p>" : "");
     const cards = App.data.home.formats.map((item) => {
       const solo = item.id === "birebir";
       const count = solo ? 4 : group.lessonsPerMonth;
@@ -9025,11 +9020,11 @@ globalThis.App = globalThis.App || {};
       return "<li class=\"format-card" + (solo ? " is-solo" : "") + "\" data-test=\"ders-turu\"><p class=\"format-who\">" + ui.esc(item.who) + "</p><h3>" + ui.esc(item.name) + "</h3><p class=\"format-say\">" + ui.esc(item.say) + "</p>" +
         "<ul>" + item.points.map((point) => "<li>" + ui.esc(point) + "</li>").join("") + "</ul>" +
         "<p class=\"format-price\"><span>Ders başına</span> <strong>" + single + "</strong>" + (solo ? " " + ui.sampleStamp(App.data.packages.privatePriceApproved) : "") + "</p>" +
-        "<p class=\"format-total\">" + (solo ? "" : "Ayda ") + count + " ders, toplam <strong>" + total + "</strong></p>" +
+        "<div class=\"format-sum\"><p class=\"format-total\">" + (solo ? "" : "Ayda ") + count + " ders, toplam <strong>" + total + "</strong></p>" + (solo ? "" : groupNotes) + "</div>" +
         (solo ? ui.button("Bire bir için başvur", { href: "#basvuru", kind: "solo", "data-test": "birebir" }) : ui.button("Saatleri gör", { href: "#dersler", "data-test": "saatler" })) + (solo ? "<img class=\"format-art\" src=\"" + ui.esc(App.data.home.art) + "\" alt=\"\" width=\"337\" height=\"400\" loading=\"lazy\">" : "") + "</li>";
     }).join("");
     return "<section class=\"home-formats\" data-test=\"ders-turleri\"><h2>Grup dersi mi, bire bir mi?</h2><ul class=\"format-cards\">" + cards + "</ul>" +
-      "<div class=\"format-notes\" data-test=\"kart-notu\"><p>İkisi de canlı. Her dersten sonra aynı gün WhatsApp notu gelir.</p><p><strong>Kararsız mısınız?</strong> 10 dakikalık ücretsiz tanışmada antrenöre sorun.</p></div></section>";
+      "<div class=\"format-notes\" data-test=\"kart-notu\"><p>İkisi de canlı. Her dersten sonra size kısa bir not gelir.</p><p><strong>Kararsız mısınız?</strong> 10 dakikalık ücretsiz tanışmada antrenöre sorun.</p></div></section>";
   }
 
   function trust() {

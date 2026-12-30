@@ -16,6 +16,8 @@ button.coach,
 }
 
 main .btn,
+.topbar .btn,
+.menu-panel .btn,
 .home-test {
   --lip: 3px;
   --lip-ink: var(--ink);
@@ -27,8 +29,8 @@ main .btn,
 
 .home-answer,
 .slot-card,
-.lesson-other .pick,
-.apply-call .pick,
+.pick,
+.quiz-options .slot,
 .faq details {
   --lip: 3px;
 }
@@ -37,9 +39,21 @@ main .btn,
   --lip-ink: var(--line-strong);
 }
 
-.slot-card input:checked + span {
+.slot-card input:checked + span,
+.pick input:checked + span,
+.quiz-options .slot:has(input:checked) {
   --lip: 4px;
   --lip-ink: var(--green-deep);
+}
+
+.lesson-offers .pick input:checked + span {
+  --lip: 0px;
+  --lip-ink: var(--ink);
+}
+
+button.coach {
+  --lip: 4px;
+  --lip-ink: var(--ink);
 }
 
 .coach-close,
