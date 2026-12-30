@@ -2338,6 +2338,7 @@ globalThis.App.data = (function () {
   ];
 
   const home = {
+    startShown: false,
     title: "Çocuklar için online satranç",
     facts: [
       { icon: "live", value: "Canlı" },
@@ -8657,11 +8658,11 @@ globalThis.App = globalThis.App || {};
 
   function slotCard(slot) {
     const ui = App.ui;
-    const first = "İlk ders " + ui.dayMonth(slot.firstLesson);
+    const first = App.data.home.startShown ? "İlk ders " + ui.dayMonth(slot.firstLesson) : "";
     const state = slot.full ? "Dolu, sıra var" : "Yer var";
     const coach = App.rules.slotCoach(slot, App.rules.draftsOn(globalThis.location));
-    return "<label class=\"slot-card\"" + (coach && slot.coachDraft ? " data-coach-draft" : "") + " data-offer=\"" + ui.esc(slot.offer) + "\"><input type=\"checkbox\" name=\"slot\" value=\"" + ui.esc(slot.id) + "\" aria-label=\"" + ui.esc(slot.label + ", " + slot.name + ", " + slot.minAge + "-" + slot.maxAge + " yaş, " + (coach ? coach + ", " : "") + first + ", " + state) + "\">" +
-      "<span><strong>" + ui.esc(slot.start) + "</strong><b>" + ui.esc(slot.name) + "</b><small>" + slot.minAge + "-" + slot.maxAge + " yaş · " + (coach && !slot.full ? "<em class=\"slot-coach\" data-test=\"saat-antrenor\">" + ui.esc(App.rules.shortName(coach)) + "</em>" : ui.esc(state)) + "</small><small>" + ui.esc(first) + "</small></span></label>";
+    return "<label class=\"slot-card\"" + (coach && slot.coachDraft ? " data-coach-draft" : "") + " data-offer=\"" + ui.esc(slot.offer) + "\"><input type=\"checkbox\" name=\"slot\" value=\"" + ui.esc(slot.id) + "\" aria-label=\"" + ui.esc(slot.label + ", " + slot.name + ", " + slot.minAge + "-" + slot.maxAge + " yaş, " + (coach ? coach + ", " : "") + (first ? first + ", " : "") + state) + "\">" +
+      "<span><strong>" + ui.esc(slot.start) + "</strong><b>" + ui.esc(slot.name) + "</b><small>" + slot.minAge + "-" + slot.maxAge + " yaş · " + (coach && !slot.full ? "<em class=\"slot-coach\" data-test=\"saat-antrenor\">" + ui.esc(App.rules.shortName(coach)) + "</em>" : ui.esc(state)) + "</small>" + (first ? "<small>" + ui.esc(first) + "</small>" : "") + "</span></label>";
   }
 
   function coachDraft(days) {
@@ -9055,7 +9056,7 @@ globalThis.App = globalThis.App || {};
   function formats(group) {
     const ui = App.ui;
     const guarantee = App.rules.guaranteeLine(App.data.home, App.rules.draftsOn(globalThis.location));
-    const start = App.rules.firstStart(App.groupUi.curriculum());
+    const start = App.data.home.startShown ? App.rules.firstStart(App.groupUi.curriculum()) : null;
     const groupNotes = (guarantee ? "<p class=\"format-guarantee\" data-test=\"guvence\">" + ui.esc(guarantee) + "</p>" : "") +
       (start ? "<p data-test=\"ilk-ders\">İlk dersler " + ui.esc(ui.onDayMonth(start)) + "</p>" : "");
     const cards = App.data.home.formats.map((item) => {
@@ -9307,16 +9308,15 @@ globalThis.App = globalThis.App || {};
 
   function showApplication(main, application, title) {
     const ui = App.ui;
-    const start = application.format === "grup" ? App.rules.firstStart(App.groupUi.curriculum()) : null;
+    const start = App.data.home.startShown && application.format === "grup" ? App.rules.firstStart(App.groupUi.curriculum()) : null;
     const c = App.data.club.contact;
     main.setAttribute("data-state", "basvuru:alindi");
     main.innerHTML = "<div class=\"mvp-done\" data-test=\"basvuru-alindi\">" +
       "<h1>" + title + "</h1>" +
-      "<p class=\"lead\">Antrenör bir iş günü içinde arar. 10 dakika sürer, ücretsizdir. Seviyeyi ve saati birlikte seçersiniz." + (start ? " İlk dersler " + ui.esc(ui.onDayMonth(start)) + " başlıyor." : "") + "</p>" +
       "<section class=\"apply-card\" aria-label=\"Başvurunuz\"><p class=\"apply-card-head\"><strong data-test=\"cocuk\">" + ui.esc(application.childName || "Çocuğunuz") + "</strong></p>" +
       "<p data-test=\"ozet\">" + ui.esc(summary(application)) + "</p>" +
-      "<ol class=\"apply-next\"><li class=\"is-done\">Başvuru alındı</li><li>Antrenör arar</li>" +
-      "<li>" + payStep(application) + "</li><li>İlk ders</li></ol>" +
+      "<ol class=\"apply-next\"><li class=\"is-done\">Başvuru alındı</li><li>Antrenör arar<small>1 iş günü içinde</small><small>10 dakika, ücretsiz</small></li>" +
+      "<li>" + payStep(application) + "</li><li>İlk ders" + (start ? "<small>" + ui.esc(ui.dayMonth(start)) + "</small>" : "") + "</li></ol>" +
       "<p class=\"mvp-quiet\" data-test=\"odeme-yok\">Şimdi ödeme yok.</p></section>" +
       "<div class=\"actions actions-center\">" + ui.button("WhatsApp'tan yazın", { href: c.whatsappHref, target: "_blank", rel: "noopener" }) +
       ui.button("Kardeşi için de başvur", { href: "#dersler", kind: "ghost", "data-test": "kardes" }) + "</div></div>";

@@ -52,3 +52,23 @@
     line-height: var(--lh-tight);
   }
 }
+
+@media (max-width: 899px) and (max-height: 700px) {
+  .mvp-done {
+    padding-top: 0;
+  }
+
+  .mvp-done h1 {
+    margin-bottom: var(--space-2);
+  }
+
+  .apply-card {
+    margin-bottom: var(--space-3);
+    padding: var(--space-3);
+  }
+
+  .apply-next {
+    gap: var(--space-2);
+    margin: var(--space-3) 0;
+  }
+}
