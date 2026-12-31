@@ -10028,9 +10028,9 @@ globalThis.App.panel = (function () {
 
   function login(box, door, done, email) {
     if (!email) {
-      box.innerHTML = "<form class=\"panel panel-login\" novalidate data-test=\"giris\"><h1>Giriş yapın</h1><p>Şifre yok. E-postanıza kod gelir.</p>" +
+      box.innerHTML = "<form class=\"panel panel-login\" novalidate data-test=\"giris\"><h1>Derslerinize girin</h1><p>Şifre yok. E-postanıza kod gelir.</p>" +
         "<label class=\"panel-field\">E-posta<input name=\"email\" type=\"email\" autocomplete=\"email\" inputmode=\"email\"></label>" +
-        "<p class=\"form-error\" data-error role=\"alert\"></p><button type=\"submit\" class=\"btn btn-primary panel-main\">Kod gönder</button></form>";
+        "<p class=\"form-error\" data-error role=\"alert\"></p><button type=\"submit\" class=\"btn btn-primary panel-main\">Kod gönder</button><p class=\"panel-line\">Antrenörler de buradan girer.</p></form>";
       const form = box.querySelector("form");
       form.addEventListener("submit", (event) => {
         event.preventDefault();
@@ -10185,11 +10185,7 @@ globalThis.App.trial = (function () {
   const SUNDAY = "Orta · Pazar 11:00";
   const GROUP_SIZE = 4;
   const PARENT_CHILD = "c1";
-  const ROLES = [
-    { id: "veli", label: "Veli ya da öğrenci", text: "Ders saati, ders linki ve ders notları", icon: "kitap" },
-    { id: "antrenor", label: "Antrenör", text: "Dersi başlatır, ders notu yazar", icon: "kisi" },
-    { id: "yonetici", label: "Yönetici", text: "Öğrenciler, ödemeler ve antrenörler", icon: "grup" },
-  ];
+  const PARENT_EMAIL = "elif@ornek.com";
   const TOPICS = ["Tahta ve taşların adı", "Piyon", "Kale", "Fil"];
 
   function lessonsFor(group, firstDay, hour, link) {
@@ -10321,9 +10317,11 @@ globalThis.App.trial = (function () {
     return Promise.resolve(reason ? { ok: false, reason } : { ok: true });
   }
 
-  function chooser() {
-    return "<div class=\"panel role-pick\" data-test=\"rol-secimi\"><h1>Kim olarak giriyorsunuz?</h1><p class=\"panel-line\">Bu bir örnek, kişiler gerçek değil. Birini seçip bakın.</p><div class=\"role-list\">" + ROLES.map((role) =>
-      "<button type=\"button\" data-role=\"" + role.id + "\"><svg class=\"panel-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\">" + App.shell.icon(role.icon) + "</svg><span><strong>" + role.label + "</strong><small>" + role.text + "</small></span></button>").join("") + "</div></div>";
+  function entrance() {
+    return "<form class=\"panel panel-login\" novalidate data-test=\"giris\"><h1>Derslerinize girin</h1><p>Şifre yok. E-postanıza kod gelir.</p>" +
+      "<label class=\"panel-field\">E-posta<input name=\"email\" type=\"email\" autocomplete=\"off\" value=\"" + PARENT_EMAIL + "\"></label>" +
+      "<button type=\"submit\" class=\"btn btn-primary panel-main\">Giriş yap</button><p class=\"panel-line\">Bu bir örnek. Kod istemeden açılır.</p>" +
+      "<p class=\"staff-entry\"><button type=\"button\" class=\"link\" data-role=\"antrenor\">Antrenör girişi</button><button type=\"button\" class=\"link\" data-role=\"yonetici\">Yönetici girişi</button></p></form>";
   }
 
   function enter(main, role) {
@@ -10344,7 +10342,11 @@ globalThis.App.trial = (function () {
     else if (world.role === "antrenor") App.panel.coach(box, coachPanel(), now(), door, again);
     else if (world.role === "yonetici") App.panel.manager(box, managerPanel(), now(), door, again);
     else {
-      box.innerHTML = chooser();
+      box.innerHTML = entrance();
+      box.querySelector("form").addEventListener("submit", (event) => {
+        event.preventDefault();
+        enter(main, "veli");
+      });
       box.querySelectorAll("[data-role]").forEach((item) => item.addEventListener("click", () => enter(main, item.getAttribute("data-role"))));
     }
     box.addEventListener("click", (event) => {

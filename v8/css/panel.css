@@ -287,48 +287,30 @@ body:has(.panel-page) :is(#nav, #menu-panel, #footer) {
   min-height: 44px;
 }
 
-.role-pick {
-  gap: var(--space-4);
+.panel-login {
+  gap: var(--space-2);
   padding-top: var(--space-5);
 }
 
-.role-list {
-  display: grid;
-  gap: var(--space-3);
+.panel-login > p {
+  margin: 0;
 }
 
-.role-list button {
+.panel-login .panel-main {
+  margin-top: var(--space-2);
+}
+
+.panel-login > .staff-entry {
   display: flex;
-  align-items: center;
+  justify-content: center;
   gap: var(--space-4);
-  min-height: 88px;
-  padding: var(--space-4);
-  border: 2px solid var(--ink);
-  border-radius: var(--radius-l);
-  background: var(--bg);
-  box-shadow: 0 4px 0 var(--ink);
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
+  margin-top: var(--space-6);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
 }
 
-.role-list button:active {
-  box-shadow: none;
-  transform: translateY(4px);
-}
-
-.role-list .panel-icon {
-  width: 32px;
-  height: 32px;
-}
-
-.role-list strong {
-  display: block;
-  font-size: var(--fs-l);
-}
-
-.role-list small {
+.staff-entry .link {
+  min-height: 44px;
   color: var(--ink-soft);
   font-size: var(--fs-s);
 }
@@ -554,8 +536,4 @@ body:has(.panel-page) :is(#nav, #menu-panel, #footer) {
 
 .panel-groups .pick input:checked + span strong::after {
   content: " ✓";
-}
-
-.role-pick .panel-line {
-  margin: 0;
 }
