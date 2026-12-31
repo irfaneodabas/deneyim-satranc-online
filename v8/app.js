@@ -1777,9 +1777,14 @@ globalThis.App.rules = (function () {
     return /^https:\/\/apps\.apple\.com\/[^\s]+$/.test(String(href || "")) ? href : null;
   }
 
-  function levelChapters(curriculum, level) {
-    const first = curriculum.chapters.findIndex((chapter) => chapter.no === level.startChapter);
-    return first === -1 ? [] : curriculum.chapters.slice(first, first + curriculum.shownPerLevel);
+  function curriculumRoad(curriculum, plan) {
+    const stops = curriculum.road.stops.map((item, index) => {
+      const no = index + 1;
+      const chapter = curriculum.chapters.find((one) => one.no === no);
+      const detail = plan.chapters.find((one) => one.no === no);
+      return Object.assign({ no, title: chapter ? chapter.title : plan.later[no - curriculum.chapters.length - 1], lessons: detail ? detail.lessons.length : 0, topics: detail ? detail.lessons : item.tags, example: detail ? detail.example : null }, item, { goal: chapter ? chapter.goal : "" });
+    });
+    return { stops, courses: curriculum.road.courses, milestones: curriculum.road.milestones };
   }
 
   function curriculumPath(curriculum, plan, level) {
@@ -1856,8 +1861,8 @@ globalThis.App.rules = (function () {
     earlyAccess,
     testNote,
     quizPath,
-    levelChapters,
     curriculumPath,
+    curriculumRoad,
     planOffer,
     packMonths,
     packBoxes,
@@ -2413,20 +2418,60 @@ globalThis.App.data = (function () {
       { title: "Müfredat ve konular eşleştirilir", text: "Çocuğunuz bildiği yerden başlar." },
       { title: "Seviyesi takip edilir", text: "Müfredata ve derslerdeki performansına göre." },
     ],
-    shownPerLevel: 4,
+    road: {
+      courses: [
+        { from: 1, to: 6, name: "Oyunu öğrenir", goal: "Baştan sona yardımsız oyun oynar", adds: "Taşlar, kurallar, temel matlar", tone: "yesil" },
+        { from: 7, to: 12, name: "Fırsatı görür", goal: "İlk turnuvasına hazırlanır", adds: "Taş kazanmak, iki hamlede mat", tone: "sari" },
+        { from: 13, to: 18, name: "Plan kurar", goal: "Planını kendi sözüyle anlatır", adds: "Kimin iyi durumda olduğunu anlamak", tone: "mor" },
+        { from: 19, to: 24, name: "Kendi oyununu inceler", goal: "Hatasını ve daha iyi hamleyi bulur", adds: "Birkaç hamle ilerisini düşünmek", tone: "gece" },
+      ],
+      stops: [
+        { name: "Tahta ve taşlar", tags: ["Altı taş", "Diziliş"] },
+        { name: "Al ve koru", tags: ["Taşını koru", "Taşların değeri"] },
+        { name: "Şah ve mat", tags: ["Şah çekmek", "Tek hamlede mat"] },
+        { name: "Özel kurallar", tags: ["Rok", "Terfi", "Pat"], terms: ["Rok: şah ile kalenin aynı hamlede oynadığı, şahı güvene alan özel hamle.", "Terfi: son sıraya varan piyon vezir, kale, fil ya da at olur.", "Pat: şah tehdit altında değil ama oynayacak hamle yok. Oyun berabere."] },
+        { name: "Kazandıran matlar", tags: ["Vezirle mat", "Çoban matı"] },
+        { name: "Oyuna iyi başlamak", tags: ["Şahı güvene almak"], terms: ["Küçük yaşta yalnız kare adı ve saate basmak yeter."] },
+        { name: "Çatal", tags: ["Vezirle çatal", "Atla çatal"], terms: ["Çatal: tek taşla iki hedefe birden saldırmak."] },
+        { name: "Açmaz ve şiş", tags: ["Açmazdan kurtulmak"], terms: ["Açmaz: taş çekilirse arkasındaki daha değerli taş açıkta kalır. Arkadaki şahsa taş o çizgiden çıkamaz.", "Şiş: öndeki değerli taş kaçınca arkasındaki alınabilir."] },
+        { name: "Savunmayı bozmak", tags: ["Koruyanı yok etmek"] },
+        { name: "İki hamlede mat", tags: ["Mat kalıpları"] },
+        { name: "Piyon oyunsonu", tags: ["Kazanır mı, berabere mi"], terms: ["Opozisyon: iki şahın, arada tek kare kalacak şekilde karşı karşıya durması."] },
+        { name: "İlk turnuva", tags: ["Kurallar", "Uzun oyun"] },
+        { name: "Saptırma ve çekme", tags: ["Saptırma", "Çekme", "Engelleme"] },
+        { name: "Son sıra zayıflığı", tags: ["Sürekli şah"] },
+        { name: "Plan kurmak", tags: ["Oyun ortası"] },
+        { name: "Piyon yapıları", tags: [] },
+        { name: "Mat ve feda", tags: ["Tipik matlar", "Feda"] },
+        { name: "Konum değerlendirmek", tags: [] },
+        { name: "Hamle hesabı", tags: ["Aday hamleler"] },
+        { name: "Açılışlar 1", tags: ["Açık oyunlar"] },
+        { name: "Açılışlar 2", tags: ["Yarı açık oyunlar", "Kapalı oyunlar"] },
+        { name: "Güçlü kare", tags: ["İyi fil", "Kötü fil"] },
+        { name: "Şaha saldırı", tags: [] },
+        { name: "Oyunsonu ve analiz", tags: ["Oyunsonu ilkeleri", "Oyun analizi"] },
+      ],
+      milestones: [
+        { after: 4, name: "İlk tam oyunum", text: "Bir oyunu yardımsız bitirir.", art: "tay" },
+        { after: 6, name: "Oyunu öğrendim", text: "Amaçla başlar, öndeyken mat etmeyi bilir.", art: "fil" },
+        { after: 12, name: "Oyunumu yazıyorum", text: "Oyununu yazar, hatasını arar.", art: "kale" },
+        { after: 18, name: "Planım var", text: "Planını kendi sözüyle anlatır.", art: "vezir" },
+        { after: 24, name: "Kendi oyunumu inceliyorum", text: "Hatasını ve daha iyi hamleyi bulur.", art: "sah" },
+      ],
+    },
     total: 24,
     chapters: [
       { no: 1, title: "Tahta ve taşlar", goal: "Taşları dizer, altı taşı yürütür." },
       { no: 2, title: "Taş almak ve korumak", goal: "Taşını kurtarır, değişimi sayar." },
       { no: 3, title: "Şah ve mat", goal: "Şah ile matı ayırır, tek hamlede mat bulur." },
       { no: 4, title: "Özel kurallar", goal: "Temel kuralları bilir, oyununu bitirir." },
-      { no: 5, title: "Kazandıran matlar", goal: "Önde olduğu oyunu mat eder." },
+      { no: 5, title: "Kazandıran matlar", goal: "Öndeyken mat etmeyi bilir." },
       { no: 6, title: "Oyuna iyi başlamak", goal: "İlk 10 hamleyi amaçla oynar." },
-      { no: 7, title: "Çatal", goal: "Çatalı bulur, rakibinkini söyler." },
+      { no: 7, title: "Çatal", goal: "Çatalı bulur, rakibin çatal tehdidini de söyler." },
       { no: 8, title: "Açmaz ve şiş", goal: "Açmaz ile şişi ayırır." },
       { no: 9, title: "Savunmayı bozmak", goal: "İki hamlelik kazancı anlatır." },
       { no: 10, title: "İki hamlede mat", goal: "İki hamlede mat bulur." },
-      { no: 11, title: "Piyon oyunsonu", goal: "Sonucu ve sebebini söyler." },
+      { no: 11, title: "Piyon oyunsonu", goal: "Oyun kazanılır mı, berabere mi, sebebiyle söyler." },
       { no: 12, title: "İlk turnuva", goal: "Oyununu yazar, bir hatasını bulur." },
     ],
   };
@@ -8576,8 +8621,39 @@ globalThis.App.groupUi = (function () {
   return { catalog, curriculum, bind, lessonCount, groupSize, stepBar };
 })();
 
-globalThis.App.coachCard = (function () {
+globalThis.App.sheet = (function () {
   const CLOSE_MS = 180;
+
+  function bind(dialog, buttons, content) {
+    let opener = null;
+    const close = () => {
+      if (!dialog.open || dialog.classList.contains("is-closing")) return;
+      const still = globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      dialog.classList.add("is-closing");
+      setTimeout(() => {
+        dialog.classList.remove("is-closing");
+        dialog.close();
+        if (opener && opener.isConnected) opener.focus({ preventScroll: true });
+      }, still ? 0 : CLOSE_MS);
+    };
+    buttons.forEach((button) => button.addEventListener("click", () => {
+      opener = button;
+      dialog.innerHTML = content(button);
+      dialog.showModal();
+    }));
+    dialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      close();
+    });
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog || event.target.closest("[data-close]")) close();
+    });
+  }
+
+  return { bind };
+})();
+
+globalThis.App.coachCard = (function () {
   const KING = "<svg viewBox=\"0 0 160 200\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M76 48h8v9h9v8h-9v12h-8V65h-9v-8h9zM80 80c7 0 12 4 14 10 17-5 29 4 27 19-2 12-13 20-19 31H58c-6-11-17-19-19-31-2-15 10-24 27-19 2-6 7-10 14-10zM57 145h46l3 9H54zM48 159h64c3 0 5 2 5 5v6H43v-6c0-3 2-5 5-5z\"/></svg>";
   const ARROW = "<svg class=\"coach-arrow\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M5 12h13M13 6l6 6-6 6\"/></svg>";
   const CROSS = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M6 6l12 12M18 6L6 18\"/></svg>";
@@ -8614,30 +8690,7 @@ globalThis.App.coachCard = (function () {
 
   function bind(main, coaches) {
     const dialog = main.querySelector("[data-coach-dialog]");
-    if (!dialog) return;
-    let opener = null;
-    const close = () => {
-      if (!dialog.open || dialog.classList.contains("is-closing")) return;
-      const still = globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      dialog.classList.add("is-closing");
-      setTimeout(() => {
-        dialog.classList.remove("is-closing");
-        dialog.close();
-        if (opener && opener.isConnected) opener.focus({ preventScroll: true });
-      }, still ? 0 : CLOSE_MS);
-    };
-    main.querySelectorAll("[data-coach]").forEach((button) => button.addEventListener("click", () => {
-      opener = button;
-      dialog.innerHTML = detail(coaches[Number(button.dataset.coach)]);
-      dialog.showModal();
-    }));
-    dialog.addEventListener("cancel", (event) => {
-      event.preventDefault();
-      close();
-    });
-    dialog.addEventListener("click", (event) => {
-      if (event.target === dialog || event.target.closest("[data-close]")) close();
-    });
+    if (dialog) globalThis.App.sheet.bind(dialog, main.querySelectorAll("[data-coach]"), (button) => detail(coaches[Number(button.dataset.coach)]));
   }
 
   return { item, bind };
@@ -8979,6 +9032,177 @@ globalThis.App.planUi = (function () {
 ;
 globalThis.App = globalThis.App || {};
 
+globalThis.App.roadUi = (function () {
+  const App = globalThis.App;
+  const PIECE = "img/piyon/karakter/";
+  const ARROW = { back: "M15 5l-7 7 7 7", on: "M9 5l7 7-7 7" };
+  const CROSS = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M6 6l12 12M18 6L6 18\"/></svg>";
+  const DOWN = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 5v13M6 12l6 6 6-6\"/></svg>";
+  const SAMPLES = 10;
+
+  const bend = (at) => 50 + 30 * Math.sin(at * Math.PI / 2);
+
+  function strip(at, last) {
+    const points = Array.from({ length: (last ? SAMPLES / 2 : SAMPLES) + 1 }, (item, index) => bend(at - 0.5 + index / SAMPLES).toFixed(1) + " " + (index * 100 / SAMPLES)).join(" L");
+    const line = (name) => "<svg class=\"road-strip" + name + "\" viewBox=\"0 0 100 100\" preserveAspectRatio=\"none\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M" + points + "\"/><path d=\"M" + points + "\"/></svg>";
+    return line("") + line(" is-walked");
+  }
+
+  const place = (at) => " style=\"--at:" + bend(at).toFixed(1) + "%\"";
+
+  function stop(item, at) {
+    const ui = App.ui;
+    return "<li class=\"road-row\" data-stop=\"" + item.no + "\"" + place(at) + ">" + strip(at) +
+      "<button type=\"button\" class=\"road-stop\" aria-haspopup=\"dialog\" data-open=\"" + item.no + "\" data-test=\"durak\">" +
+      "<span class=\"road-dot\"><span class=\"sr-only\">Seviye </span>" + item.no + "</span>" +
+      "<span class=\"road-text\"><strong>" + ui.esc(item.name) + "</strong> <span class=\"road-tags\">" + ui.esc(item.lessons ? item.tags.join(" · ") : "") + "</span><span class=\"road-skip\">Biliyorsa atlanır</span></span></button></li>";
+  }
+
+  function team(road, item) {
+    const joined = road.milestones.filter((one) => one.after <= item.after).map((one) => one.art);
+    return "<span class=\"road-team\" data-test=\"takim\">" + ["piyon"].concat(joined).map((art) => "<img src=\"" + PIECE + art + ".png\" alt=\"\" width=\"60\" height=\"60\" loading=\"lazy\">").join("") + "</span>";
+  }
+
+  function milestone(road, item, at) {
+    const ui = App.ui;
+    const last = item.after === road.stops.length;
+    return "<li class=\"road-row road-prize\"" + place(at) + " data-test=\"kilometre-tasi\">" + strip(at, last) +
+      "<img src=\"" + PIECE + item.art + ".png\" alt=\"\" width=\"120\" height=\"120\" loading=\"lazy\">" +
+      "<p class=\"road-text\"><small>" + item.after + ". seviyenin sonunda</small> <strong>" + ui.esc(item.name) + "</strong> <span>" + ui.esc(item.text) + "</span>" + team(road, item) + "</p></li>";
+  }
+
+  function hardness(road, item) {
+    const level = road.courses.indexOf(item) + 1;
+    return "<span class=\"road-hard\" role=\"img\" aria-label=\"Zorluk: " + road.courses.length + " üzerinden " + level + "\">" + road.courses.map((one, index) => "<i" + (index < level ? " class=\"is-on\"" : "") + "></i>").join("") + "</span>";
+  }
+
+  function course(item, road, start) {
+    const ui = App.ui;
+    const first = road.courses[0] === item;
+    let at = start;
+    const rows = road.stops.filter((stopItem) => stopItem.no >= item.from && stopItem.no <= item.to).map((stopItem) => {
+      const prize = road.milestones.find((one) => one.after === stopItem.no);
+      return stop(stopItem, at++) + (prize ? milestone(road, prize, at++) : "");
+    }).join("");
+    const lessons = road.stops.reduce((sum, stopItem) => sum + (stopItem.no >= item.from && stopItem.no <= item.to ? stopItem.lessons : 0), 0);
+    return { next: at, html: "<section class=\"road-course\" data-tone=\"" + item.tone + "\" data-test=\"kurs\"><header class=\"road-sign\"><p>Seviye " + item.from + "-" + item.to + (lessons ? " · yaklaşık " + lessons + " ders" : "") + "</p>" + hardness(road, item) + "<h2>" + ui.esc(item.name) + "</h2><p class=\"road-adds\">" + (first ? "" : "<b>Üstüne ekler:</b> ") + ui.esc(item.adds) + "</p></header>" +
+      "<ol class=\"road-rows\">" + rows + "</ol></section>" };
+  }
+
+  function map(road) {
+    let at = 0;
+    return "<div class=\"road\" data-test=\"yol\">" + road.courses.map((item) => {
+      const part = course(item, road, at);
+      at = part.next;
+      return part.html;
+    }).join("") + "</div>";
+  }
+
+  function step(road, no, way) {
+    const near = road.stops.find((item) => item.no === no);
+    if (!near) return "<span></span>";
+    return "<button type=\"button\" class=\"road-step is-" + way + "\" data-go=\"" + no + "\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"" + ARROW[way] + "\"/></svg><span><span class=\"sr-only\">" + (way === "on" ? "Sonraki" : "Önceki") + " seviye: </span>" + App.ui.esc(near.name) + "</span></button>";
+  }
+
+  function detail(road, no) {
+    const ui = App.ui;
+    const item = road.stops.find((one) => one.no === no);
+    const tone = road.courses.find((one) => no >= one.from && no <= one.to);
+    return "<div class=\"coach-sheet road-sheet" + (item.example ? " has-board" : "") + "\" data-tone=\"" + tone.tone + "\"><button type=\"button\" class=\"coach-close\" aria-label=\"Kapat\" data-close>" + CROSS + "</button>" +
+      "<div class=\"road-info\"><p class=\"road-where\"><span class=\"road-dot\" aria-hidden=\"true\">" + no + "</span>" + no + ". seviye · " + ui.esc(tone.name) + "</p><h2 id=\"road-dialog-name\" tabindex=\"-1\">" + ui.esc(item.title) + "</h2>" +
+      "<p class=\"road-out\"><span>" + (item.goal ? "Sonunda" : tone.to + ". seviyenin sonunda") + "</span> " + ui.esc(item.goal || tone.goal) + "</p>" +
+      (item.topics.length ? "<h3>Konular" + (item.lessons ? " <small>" + item.lessons + " ders</small>" : "") + "</h3><ul class=\"road-topics\" data-test=\"durak-konular\">" + item.topics.map((topic) => "<li>" + ui.esc(topic) + "</li>").join("") + "</ul>" : "") +
+      (item.terms ? "<ul class=\"road-terms\">" + item.terms.map((term) => "<li>" + ui.esc(term) + "</li>").join("") + "</ul>" : "") + "</div>" +
+      (item.example ? "<div class=\"road-try\"><h3>Bir örnek soru</h3>" + App.board.example(item.example) + "</div>" : "") +
+      "<nav class=\"road-steps\" aria-label=\"Seviyeler arası\">" + step(road, no - 1, "back") + step(road, no + 1, "on") + "</nav></div>";
+  }
+
+  function picker(offers, chosen) {
+    const ui = App.ui;
+    return "<fieldset class=\"road-start\"><legend>Çocuğunuz satrançta nerede?</legend><div>" + offers.map((offer) => {
+      const level = App.data.groupLevels.find((item) => item.applyLevel === offer.applyLevel);
+      return "<label class=\"pick\"><input type=\"radio\" name=\"plan\" value=\"" + ui.esc(offer.id) + "\"" + (offer.id === chosen.id ? " checked" : "") + "><span>" + ui.esc(level.answer) + "</span></label>";
+    }).join("") + "</div><p data-road-answer aria-live=\"polite\" data-test=\"baslangic\"></p></fieldset>";
+  }
+
+  function stand(main, offer) {
+    const ui = App.ui;
+    const level = App.data.groupLevels.find((item) => item.applyLevel === offer.applyLevel);
+    main.querySelector("[data-road-answer]").innerHTML = "<button type=\"button\" class=\"road-jump\">" + level.startChapter + ". seviyeden başlar" + DOWN + "</button> " +
+      "<a class=\"road-hours\" href=\"#dersler\" data-offer=\"" + ui.esc(offer.id) + "\">Ders saatlerini gör</a>";
+    main.querySelectorAll("[data-stop]").forEach((row) => {
+      const no = Number(row.dataset.stop);
+      row.classList.toggle("is-known", no < level.startChapter);
+      row.classList.toggle("is-start", no === level.startChapter);
+      row.querySelectorAll(".road-here").forEach((mark) => mark.remove());
+      const dot = row.querySelector(".road-dot");
+      if (no === level.startChapter) dot.insertAdjacentHTML("beforeend", "<span class=\"road-here\"><img src=\"" + PIECE + "piyon.png\" alt=\"\" width=\"96\" height=\"96\"><span>Buradan başlar</span></span>");
+    });
+    main.querySelector(".road-jump").addEventListener("click", () => {
+      const target = main.querySelector(".is-start .road-stop");
+      target.scrollIntoView({ block: "center", behavior: App.router.calmMotion() ? "auto" : "smooth" });
+      target.focus({ preventScroll: true });
+    });
+    const bar = main.querySelector(".page-bar .btn-primary");
+    if (bar) bar.setAttribute("data-offer", offer.id);
+    App.groupUi.bind(main.querySelector("[data-road-answer]"));
+  }
+
+  function walk(main) {
+    const rows = Array.from(main.querySelectorAll(".road-row"));
+    if (App.router.calmMotion() || typeof IntersectionObserver !== "function") return;
+    main.querySelector(".road").classList.add("is-walking");
+    let reached = 0;
+    const reach = (count) => {
+      while (reached < count) {
+        rows[reached].classList.add("is-reached");
+        watcher.unobserve(rows[reached++]);
+      }
+    };
+    const watcher = new IntersectionObserver((entries) => entries.forEach((entry) => {
+      if (!entry.isIntersecting && entry.boundingClientRect.top > 0) return;
+      reach(rows.indexOf(entry.target) + 1);
+    }), { rootMargin: "0px 0px -28% 0px" });
+    rows.forEach((row) => watcher.observe(row));
+    reach(1);
+  }
+
+  function render(main) {
+    const ui = App.ui;
+    const plan = App.data.curriculum;
+    const road = App.rules.curriculumRoad(plan, App.data.curriculumPlan);
+    const offers = App.groupUi.curriculum();
+    const offer = App.rules.planOffer(offers, App.store.session());
+    main.setAttribute("data-state", "mufredat");
+    main.innerHTML = "<header class=\"page-head mvp-head plan-head\">" + ui.sampleHead("<h1>Müfredat</h1>", plan.approved) + "<p class=\"lead\">" + plan.total + " seviyelik bir yol. Her çocuk bildiği yerden başlar.</p></header>" +
+      picker(offers, offer) + "<p class=\"road-tip\">Konular için bir seviyeye dokunun. Başlama yerini tanışmada antrenörle netleştirirsiniz.</p>" + map(road) +
+      "<p class=\"plan-pace\">Süre çocuğa göre değişir. Her seviyenin sonunda antrenör kısa bir kontrol yapar.</p>" +
+      "<dialog class=\"coach-dialog\" aria-labelledby=\"road-dialog-name\" data-road-dialog data-test=\"durak-detay\"></dialog>" +
+      App.shell.contactBar("Ön başvuru yap", "#dersler", false, offer.id);
+    stand(main, offer);
+    walk(main);
+    App.groupUi.bind(main.querySelector(".page-bar"));
+    main.querySelector(".road-start").addEventListener("change", (event) => {
+      App.store.setSession({ planOffer: event.target.value });
+      stand(main, offers.find((item) => item.id === event.target.value));
+    });
+    const dialog = main.querySelector("[data-road-dialog]");
+    App.sheet.bind(dialog, main.querySelectorAll("[data-open]"), (button) => detail(road, Number(button.dataset.open)));
+    dialog.addEventListener("click", (event) => {
+      const go = event.target.closest("[data-go]");
+      if (!go) return;
+      dialog.innerHTML = detail(road, Number(go.dataset.go));
+      dialog.querySelector(".road-sheet").classList.add("is-turned");
+      dialog.querySelector("h2").focus({ preventScroll: true });
+    });
+  }
+
+  return { render };
+})();
+
+;
+globalThis.App = globalThis.App || {};
+
 globalThis.App.router.register({
   name: "mufredat",
   role: "genel",
@@ -8987,7 +9211,6 @@ globalThis.App.router.register({
     const App = globalThis.App;
     const ui = App.ui;
     const plan = App.data.curriculum;
-    const ART = { hic: "img/seviye/hic.webp", taslar: "img/seviye/taslar.webp", oyun: "img/seviye/oyun.webp" };
     const stages = "<ol class=\"plan-stages\" data-test=\"mufredat-basamak\">" + plan.stages.map((stage, index) =>
       "<li><span class=\"plan-stage-no\">" + (index + 1) + ". basamak</span><h2>" + ui.esc(stage.title) + "</h2><p>" + ui.esc(stage.learns) + "</p><p class=\"plan-out\"><span>Hedef</span><strong>" + ui.esc(stage.goal) + "</strong></p></li>").join("") + "</ol>" +
       "<ul class=\"plan-notes\" data-test=\"mufredat-notlar\">" + plan.notes.map((note) => "<li>" + ui.esc(note) + "</li>").join("") + "</ul>";
@@ -8998,24 +9221,7 @@ globalThis.App.router.register({
       App.planUi.render(main, top);
       return;
     }
-    const levels = App.groupUi.curriculum().map((offer) => {
-      const level = App.data.groupLevels.find((item) => item.applyLevel === offer.applyLevel);
-      const chapters = App.rules.levelChapters(plan, level).map((chapter) =>
-        "<li><strong>" + ui.esc(chapter.title) + "</strong><span>" + ui.esc(chapter.goal) + "</span></li>").join("");
-      return "<li class=\"plan-card\" data-test=\"mufredat-seviye\"><img class=\"plan-art\" src=\"" + ART[level.applyLevel] + "\" alt=\"\" width=\"480\" height=\"480\" loading=\"lazy\"><h3>" + ui.esc(offer.name) + "</h3>" +
-        "<p class=\"level-who\">" + ui.esc(level.who) + "</p><p class=\"plan-start\" data-test=\"mufredat-baslangic\">" + level.startChapter + ". bölümden başlar</p>" +
-        "<p class=\"plan-out\" data-test=\"mufredat-cikti\"><span>İlk " + plan.shownPerLevel + " bölümün hedefi</span><strong>" + ui.esc(level.outcome) + "</strong></p>" +
-        "<details class=\"plan-more\"><summary>Konuları gör</summary><ol class=\"plan-chapters\">" + chapters + "</ol></details>" +
-        ui.button("Saatleri gör", { href: "#dersler", kind: "ghost", "data-offer": offer.id, "aria-label": "Saatleri gör: " + offer.name }) + "</li>";
-    }).join("");
-    main.setAttribute("data-state", "mufredat");
-    main.innerHTML = "<header class=\"page-head mvp-head plan-head\">" + ui.sampleHead("<h1>Müfredat</h1>", plan.approved) + "<p class=\"lead\">Her çocuk kendi seviyesinden başlar.</p></header>" +
-      top +
-      "<h2 class=\"plan-title\">Çocuğunuz nereden başlar?</h2><p class=\"plan-lead\">Üç başlama noktası var. Hepsi aynı müfredatta ilerler.</p><ul class=\"plan-levels\">" + levels + "</ul>" +
-      "<p class=\"plan-pace\">Süre çocuğa göre değişir.</p>" +
-      "<p class=\"mvp-quiet\" data-test=\"mufredat-not\">Müfredat " + plan.total + " bölümdür. Burada her seviyenin ilk " + plan.shownPerLevel + " bölümü var.</p>" +
-      App.shell.contactBar("Ön başvuru yap", "#dersler");
-    App.groupUi.bind(main);
+    App.roadUi.render(main);
   },
 });
 
