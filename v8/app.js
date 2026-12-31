@@ -2431,7 +2431,6 @@ globalThis.App.data = (function () {
 
   const curriculum = {
     approved: true,
-    quizApproved: false,
     stages: [
       { title: "Oyunu öğrenir", learns: "Taşlar, kurallar, taşını korumak, oyunu kazanarak bitirmek", goal: "Baştan sona yardımsız oyun oynar" },
       { title: "Fırsatı görür", learns: "Rakibin açığından taş kazanmak, iki hamlede mat", goal: "İlk turnuvasına hazır olur" },
@@ -7463,7 +7462,7 @@ globalThis.App.levelUi = (function () {
     const options = question.options.map((option) =>
       "<label class=\"slot\"><input type=\"radio\" name=\"answer\" value=\"" + ui.esc(option[0]) + "\"" + (answers[question.id] === option[0] ? " checked" : "") + "><span>" + ui.esc(option[1]) + "</span></label>").join("");
     main.setAttribute("data-state", child ? "seviye:soru" : "seviye:veli");
-    main.innerHTML = "<header class=\"page-head mvp-head" + (question.fen ? " quiz-head-hidden" : "") + "\">" + (at === 0 ? ui.sampleHead("<h1>Seviye testi</h1>", App.data.curriculum.quizApproved) : "<h1>Seviye testi</h1>") + "</header>" +
+    main.innerHTML = "<header class=\"page-head mvp-head" + (question.fen ? " quiz-head-hidden" : "") + "\">" + "<h1>Seviye testi</h1>" + "</header>" +
       "<div class=\"level-bar\" data-test=\"seviye-cubuk\" role=\"progressbar\" aria-label=\"Test ilerlemesi\" aria-valuemin=\"0\" aria-valuemax=\"100\" aria-valuenow=\"" + percent + "\"><span style=\"width:" + Math.min(shownPercent, percent) + "%\"></span></div>" +
       "<p class=\"level-counter\" data-test=\"seviye-sayac\">Soru " + (at + 1) + (child ? " · soruyu siz okuyun, çocuğunuz tahtaya bakıp söylesin" : "") + "</p>" +
       "<form id=\"level-form\" class=\"quiz\" novalidate><fieldset class=\"quiz-question\"><legend>" + ui.esc(question.text) + "</legend>" + (question.fen ? App.board.board(question.fen) : "") + "<div class=\"quiz-options\">" + options + "</div></fieldset>" +
