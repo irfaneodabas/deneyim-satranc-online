@@ -2416,7 +2416,6 @@ globalThis.App.data = (function () {
     ],
     question: "Çocuğunuz satrançta nerede?",
     art: "img/piyon/karakter/piyon.png",
-    team: ["kale", "piyon", "fil", "tay"].map((name) => "img/piyon/karakter/kucuk/" + name + ".webp"),
   };
 
   const curriculum = {
@@ -3761,6 +3760,92 @@ globalThis.App.board = (function () {
   }
 
   return { board, example };
+})();
+
+;
+globalThis.App = globalThis.App || {};
+
+globalThis.App.classScene = (function () {
+  const App = globalThis.App;
+  const calm = globalThis.matchMedia ? globalThis.matchMedia("(prefers-reduced-motion: reduce)") : { matches: true };
+  const MOVE_AT = 1000;
+  const CHEER_AT = 1550;
+  const REST_AT = 3400;
+  const SCENES = {
+    grup: {
+      label: "Canlı grup dersi örneği: antrenör, tahta ve dört çocuk.",
+      kids: ["kivircik", "gozluklu", "sarisin", "kizil"],
+      piece: "rook",
+      path: [[0, 3], [0, 0], [3, 0], [3, 2]],
+    },
+    birebir: {
+      label: "Canlı bire bir ders örneği: antrenör, tahta ve tek çocuk.",
+      kids: ["kivircik"],
+      piece: "bishop",
+      path: [[0, 3], [2, 1], [1, 0], [3, 2]],
+    },
+  };
+
+  const place = (square) => "--x:" + square[0] + ";--y:" + square[1];
+  const symbol = (name) => "<svg viewBox=\"0 0 100 100\"><use href=\"#sym-" + name + "\"/></svg>";
+
+  function face(name, kind) {
+    const image = (pose) => "<img class=\"is-" + pose + "\" src=\"img/ders/" + name + "-" + pose + ".webp\" alt=\"\" width=\"200\" height=\"200\" loading=\"lazy\" draggable=\"false\">";
+    return "<span class=\"scene-face is-" + kind + "\">" + image("sakin") + image("sevinc") + "</span>";
+  }
+
+  function draw(id) {
+    const scene = SCENES[id];
+    const squares = Array.from({ length: 16 }, () => "<i></i>").join("");
+    const pawns = scene.path.slice(1).map((square) => "<b class=\"scene-pawn\" style=\"" + place(square) + "\">" + symbol("pawn") + "</b>").join("");
+    return "<button type=\"button\" class=\"scene is-" + id + "\" data-scene=\"" + id + "\" data-step=\"0\" data-test=\"ders-ekrani\" aria-label=\"" + scene.label + " Sıradaki hamleyi oynat.\">" +
+      "<span class=\"scene-bar\" aria-hidden=\"true\"><span class=\"scene-live\">Canlı ders</span><span>Dokunun, oynasın</span></span>" +
+      "<span class=\"scene-room\" aria-hidden=\"true\"><span class=\"scene-board\">" + squares + "<em class=\"scene-goal\"></em>" + pawns + "<b class=\"scene-piece\" style=\"" + place(scene.path[0]) + "\">" + symbol(scene.piece) + "</b></span>" +
+      face("antrenor", "coach") + "<span class=\"scene-kids\">" + scene.kids.map((name) => face(name, "kid")).join("") + "</span></span></button>";
+  }
+
+  function reset(node, scene) {
+    node.dataset.step = "0";
+    node.querySelectorAll(".scene-pawn").forEach((pawn) => pawn.classList.remove("is-taken"));
+    node.querySelector(".scene-piece").style.cssText = place(scene.path[0]);
+  }
+
+  function play(node) {
+    if (node.classList.contains("is-playing")) return;
+    const scene = SCENES[node.dataset.scene];
+    if (Number(node.dataset.step) === scene.path.length - 1) reset(node, scene);
+    const step = Number(node.dataset.step) + 1;
+    const target = scene.path[step];
+    const kids = Array.from(node.querySelectorAll(".is-kid"));
+    const wait = (time) => (calm.matches ? 0 : time);
+    const move = () => {
+      node.dataset.step = String(step);
+      node.querySelector(".scene-piece").style.cssText = place(target);
+      node.querySelectorAll(".scene-pawn")[step - 1].classList.add("is-taken");
+    };
+    node.classList.add("is-playing");
+    node.querySelector(".scene-goal").style.cssText = place(target);
+    kids[(step - 1) % kids.length].classList.add("is-up");
+    setTimeout(move, wait(MOVE_AT));
+    setTimeout(() => node.querySelectorAll(".scene-face").forEach((item) => item.classList.add("is-up")), wait(CHEER_AT));
+    setTimeout(() => {
+      node.classList.remove("is-playing");
+      node.querySelectorAll(".scene-face").forEach((item) => item.classList.remove("is-up"));
+    }, wait(REST_AT));
+  }
+
+  function bind(main) {
+    const seen = new IntersectionObserver((entries) => entries.filter((entry) => entry.isIntersecting).forEach((entry) => {
+      seen.unobserve(entry.target);
+      if (!calm.matches) play(entry.target);
+    }), { threshold: 0.9 });
+    main.querySelectorAll("[data-scene]").forEach((node) => {
+      node.addEventListener("click", () => play(node));
+      seen.observe(node);
+    });
+  }
+
+  return { draw, bind };
 })();
 
 ;
@@ -9355,29 +9440,6 @@ globalThis.App = globalThis.App || {};
       "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14M13 6l6 6-6 6\"/></svg></a></div><p class=\"home-pay\" data-test=\"odeme-yok\">" + ui.esc(home.payNote) + "</p></section>";
   }
 
-  function art(solo) {
-    const home = App.data.home;
-    const pieces = solo ? [home.art] : home.team;
-    return "<span class=\"format-art\" aria-hidden=\"true\" data-test=\"kart-karakter\">" + pieces.map((src) => "<img src=\"" + App.ui.esc(src) + "\" alt=\"\" height=\"72\" loading=\"lazy\" draggable=\"false\">").join("") + "</span>";
-  }
-
-  function hop(group) {
-    group.classList.remove("is-hopping");
-    void group.offsetWidth;
-    group.classList.add("is-hopping");
-  }
-
-  function bindArt(main) {
-    const seen = new IntersectionObserver((entries) => entries.filter((entry) => entry.isIntersecting).forEach((entry) => {
-      hop(entry.target);
-      seen.unobserve(entry.target);
-    }), { threshold: 1 });
-    main.querySelectorAll(".format-art").forEach((group) => {
-      group.addEventListener("click", () => hop(group));
-      seen.observe(group);
-    });
-  }
-
   function formats(group) {
     const ui = App.ui;
     const guarantee = App.rules.guaranteeLine(App.data.home, App.rules.draftsOn(globalThis.location));
@@ -9389,11 +9451,11 @@ globalThis.App = globalThis.App || {};
       const count = solo ? 4 : group.lessonsPerMonth;
       const single = solo ? App.prices.money(App.prices.single("birebir")) : ui.money(App.rules.monthlyLessonKurus(group));
       const total = solo ? App.prices.money(App.prices.total("birebir", count)) : ui.money(group.monthlyKurus);
-      return "<li class=\"format-card" + (solo ? " is-solo" : "") + "\" data-test=\"ders-turu\"><p class=\"format-who\">" + ui.esc(item.who) + "</p><h3>" + ui.esc(item.name) + "</h3><p class=\"format-say\">" + ui.esc(item.say) + "</p>" +
+      return "<li class=\"format-card" + (solo ? " is-solo" : "") + "\" data-test=\"ders-turu\">" + App.classScene.draw(item.id) + "<p class=\"format-who\">" + ui.esc(item.who) + "</p><h3>" + ui.esc(item.name) + "</h3><p class=\"format-say\">" + ui.esc(item.say) + "</p>" +
         "<ul>" + item.points.map((point) => "<li>" + ui.esc(point) + "</li>").join("") + "</ul>" +
         "<p class=\"format-price\"><span>Ders başına</span> <strong>" + single + "</strong>" + (solo ? " " + ui.sampleStamp(App.data.packages.privatePriceApproved) : "") + "</p>" +
         "<div class=\"format-sum\"><p class=\"format-total\">" + (solo ? "" : "Ayda ") + count + " ders, toplam <strong>" + total + "</strong></p>" + (solo ? "" : groupNotes) + "</div>" +
-        (solo ? ui.button("Bire bir için başvur", { href: "#basvuru", kind: "solo", "data-test": "birebir" }) : ui.button("Saatleri gör", { href: "#dersler", "data-test": "saatler" })) + art(solo) + "</li>";
+        (solo ? ui.button("Bire bir için başvur", { href: "#basvuru", kind: "solo", "data-test": "birebir" }) : ui.button("Saatleri gör", { href: "#dersler", "data-test": "saatler" })) + "</li>";
     }).join("");
     return "<section class=\"home-formats\" data-test=\"ders-turleri\"><h2>Grup dersi mi, bire bir mi?</h2><ul class=\"format-cards\">" + cards + "</ul>" +
       "<div class=\"format-notes\" data-test=\"kart-notu\"><p>İkisi de canlı. Her dersten sonra size kısa bir not gelir.</p><p><strong>Kararsız mısınız?</strong> 10 dakikalık ücretsiz tanışmada antrenöre sorun.</p></div></section>";
@@ -9446,7 +9508,7 @@ globalThis.App = globalThis.App || {};
         App.store.setSession({ applyFormat: "birebir" });
       });
       App.groupUi.bind(main);
-      bindArt(main);
+      App.classScene.bind(main);
     },
   });
 

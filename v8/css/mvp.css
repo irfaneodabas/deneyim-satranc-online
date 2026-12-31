@@ -2734,70 +2734,166 @@ html:has(.coach-dialog[open]) {
 }
 
 .is-solo .format-say {
-  padding-right: 72px;
   color: var(--solo);
 }
 
-.format-art {
-  position: absolute;
-  top: var(--space-3);
-  right: var(--space-3);
-  display: flex;
-  align-items: flex-end;
-  height: 72px;
+.scene {
+  display: block;
+  width: 100%;
+  margin: 0 0 var(--space-1);
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--bg);
+  font: inherit;
+  text-align: left;
   cursor: pointer;
-  user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
 
-.format-art img {
-  width: auto;
+.scene-bar {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 8px;
+  font-size: 0.75rem;
+}
+
+.scene-live {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+
+.scene-live::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--red-on-dark);
+  content: "";
+}
+
+.scene-room {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  padding: 0 3px 3px;
+}
+
+.scene-board {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--board-light);
+}
+
+.scene-board i:nth-child(8n + 2),
+.scene-board i:nth-child(8n + 4),
+.scene-board i:nth-child(8n + 5),
+.scene-board i:nth-child(8n + 7) {
+  background: var(--board-dark);
+}
+
+.scene-board b,
+.scene-goal {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 25%;
+  height: 25%;
+  transform: translate(calc(var(--x) * 100%), calc(var(--y) * 100%));
+}
+
+.scene-board svg {
+  display: block;
+  width: 100%;
   height: 100%;
-  transform-origin: 50% 100%;
+  fill: var(--ink);
 }
 
-.format-card:not(.is-solo) .format-art {
-  height: 60px;
+.scene-pawn {
+  transition: opacity 200ms 250ms;
 }
 
-@media (max-width: 359px) {
-  .format-card:not(.is-solo) .format-art {
-    top: 42px;
-    height: 36px;
+.scene-pawn.is-taken {
+  opacity: 0;
+}
+
+.scene-board .scene-piece {
+  transition: transform 450ms ease-in-out;
+}
+
+.scene-piece svg {
+  fill: var(--solo);
+}
+
+.scene-goal {
+  background: var(--gold);
+  opacity: 0;
+}
+
+.is-playing .scene-goal {
+  opacity: 1;
+}
+
+.scene-face {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #dff9ea;
+}
+
+.scene-face img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.scene-face .is-sevinc,
+.scene-face.is-up .is-sakin {
+  opacity: 0;
+}
+
+.scene-face.is-up .is-sevinc {
+  opacity: 1;
+}
+
+.scene-kids {
+  display: grid;
+  gap: 3px;
+}
+
+.is-grup .scene-kids {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.scene-kids .is-up {
+  box-shadow: inset 0 0 0 2px var(--gold);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .scene-face.is-up .is-sevinc {
+    animation: scene-hop 420ms ease-out;
   }
-}
-
-.format-art img + img {
-  margin-left: -14px;
-}
-
-.format-art.is-hopping img {
-  animation: format-hop 520ms ease-out;
-}
-
-.format-art.is-hopping img:nth-child(2) {
-  animation-delay: 110ms;
-}
-
-.format-art.is-hopping img:nth-child(3) {
-  animation-delay: 220ms;
-}
-
-.format-art.is-hopping img:nth-child(4) {
-  animation-delay: 330ms;
-}
-
-@keyframes format-hop {
-  0%, 100% { transform: none; }
-  15% { transform: scale(1.08, 0.88); }
-  45% { transform: translateY(-14px) scale(0.96, 1.05); }
-  75% { transform: scale(1.05, 0.94); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .format-art.is-hopping img {
-    animation: none;
+  .scene-pawn,
+  .scene-board .scene-piece {
+    transition: none;
   }
+}
+
+@keyframes scene-hop {
+  40% { transform: translateY(-7%) scale(1.04); }
 }
 
 .format-card ul {
@@ -2860,7 +2956,7 @@ html:has(.coach-dialog[open]) {
   }
 
   .format-card {
-    grid-row: span 7;
+    grid-row: span 8;
     grid-template-rows: subgrid;
     padding: var(--space-5);
   }
@@ -2873,19 +2969,6 @@ html:has(.coach-dialog[open]) {
     font-size: var(--fs-l);
   }
 
-  .is-solo .format-say {
-    padding-right: 104px;
-  }
-
-  .format-art {
-    top: var(--space-4);
-    right: var(--space-5);
-    height: 112px;
-  }
-
-  .format-card:not(.is-solo) .format-art {
-    height: 68px;
-  }
 
   .format-price > strong:not(.sample-stamp) {
     font-size: 2rem;
@@ -2893,9 +2976,6 @@ html:has(.coach-dialog[open]) {
 }
 
 @media (min-width: 1100px) {
-  .format-card:not(.is-solo) .format-art {
-    height: 80px;
-  }
 }
 
 .home-video {
