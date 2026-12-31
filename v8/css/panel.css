@@ -262,7 +262,7 @@
   text-align: right;
 }
 
-body:has(.panel-page) :is(#nav, #menu-panel, #footer) {
+body:has(.panel-page) :is(#nav, #page-tabs, #menu-panel, #footer) {
   display: none;
 }
 

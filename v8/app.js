@@ -3833,6 +3833,8 @@ globalThis.App.sitemap = (function () {
     { label: "Piyon", to: "piyon" },
     { label: "Profil", to: "profil" },
   ];
+  const TABS = ["dersler", "mufredat", "antrenorler", "piyon"];
+  const TABS_ON = ["ana", "dersler", "mufredat", "antrenorler", "piyon", "profil", "iletisim"];
   const LEGAL = [
     { label: "İletişim", to: "iletisim" },
     { label: "Aydınlatma metni", to: "aydinlatma" },
@@ -3856,7 +3858,11 @@ globalThis.App.sitemap = (function () {
     return null;
   }
 
-  return { menu: () => ready(MENU), legal: () => ready(LEGAL), redirect };
+  function tabs(routeName) {
+    return TABS_ON.indexOf(routeName) === -1 ? [] : ready(MENU).filter((item) => TABS.indexOf(item.to) !== -1);
+  }
+
+  return { menu: () => ready(MENU), tabs, legal: () => ready(LEGAL), redirect };
 })();
 
 ;
@@ -4501,6 +4507,10 @@ globalThis.App.shell = (function () {
       "<div class=\"menu-actions\">" + (applying ? "" : "<a class=\"btn btn-primary\" href=\"#dersler\">Ön başvuru yap</a>") +
       "<a class=\"btn btn-ghost\" href=\"" + App.data.club.contact.whatsappHref + "\" target=\"_blank\" rel=\"noopener\">WhatsApp'tan yazın</a></div>" +
       "<ul class=\"menu-legal\">" + pageLinks(App.sitemap.legal(), name) + "</ul></div>";
+    const tabs = App.sitemap.tabs(name);
+    const strip = document.getElementById("page-tabs");
+    strip.hidden = !tabs.length;
+    strip.innerHTML = tabs.length ? "<ul>" + pageLinks(tabs, name) + "</ul>" : "";
     setMenu(false);
     const bar = document.getElementById("tabbar");
     if (bar) bar.innerHTML = "";
