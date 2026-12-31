@@ -2416,6 +2416,7 @@ globalThis.App.data = (function () {
     ],
     question: "Çocuğunuz satrançta nerede?",
     art: "img/piyon/karakter/piyon.png",
+    team: ["kale", "piyon", "fil", "tay"].map((name) => "img/piyon/karakter/kucuk/" + name + ".webp"),
   };
 
   const curriculum = {
@@ -9354,6 +9355,29 @@ globalThis.App = globalThis.App || {};
       "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14M13 6l6 6-6 6\"/></svg></a></div><p class=\"home-pay\" data-test=\"odeme-yok\">" + ui.esc(home.payNote) + "</p></section>";
   }
 
+  function art(solo) {
+    const home = App.data.home;
+    const pieces = solo ? [home.art] : home.team;
+    return "<span class=\"format-art\" aria-hidden=\"true\" data-test=\"kart-karakter\">" + pieces.map((src) => "<img src=\"" + App.ui.esc(src) + "\" alt=\"\" height=\"72\" loading=\"lazy\" draggable=\"false\">").join("") + "</span>";
+  }
+
+  function hop(group) {
+    group.classList.remove("is-hopping");
+    void group.offsetWidth;
+    group.classList.add("is-hopping");
+  }
+
+  function bindArt(main) {
+    const seen = new IntersectionObserver((entries) => entries.filter((entry) => entry.isIntersecting).forEach((entry) => {
+      hop(entry.target);
+      seen.unobserve(entry.target);
+    }), { threshold: 1 });
+    main.querySelectorAll(".format-art").forEach((group) => {
+      group.addEventListener("click", () => hop(group));
+      seen.observe(group);
+    });
+  }
+
   function formats(group) {
     const ui = App.ui;
     const guarantee = App.rules.guaranteeLine(App.data.home, App.rules.draftsOn(globalThis.location));
@@ -9369,7 +9393,7 @@ globalThis.App = globalThis.App || {};
         "<ul>" + item.points.map((point) => "<li>" + ui.esc(point) + "</li>").join("") + "</ul>" +
         "<p class=\"format-price\"><span>Ders başına</span> <strong>" + single + "</strong>" + (solo ? " " + ui.sampleStamp(App.data.packages.privatePriceApproved) : "") + "</p>" +
         "<div class=\"format-sum\"><p class=\"format-total\">" + (solo ? "" : "Ayda ") + count + " ders, toplam <strong>" + total + "</strong></p>" + (solo ? "" : groupNotes) + "</div>" +
-        (solo ? ui.button("Bire bir için başvur", { href: "#basvuru", kind: "solo", "data-test": "birebir" }) : ui.button("Saatleri gör", { href: "#dersler", "data-test": "saatler" })) + (solo ? "<img class=\"format-art\" src=\"" + ui.esc(App.data.home.art) + "\" alt=\"\" width=\"337\" height=\"400\" loading=\"lazy\">" : "") + "</li>";
+        (solo ? ui.button("Bire bir için başvur", { href: "#basvuru", kind: "solo", "data-test": "birebir" }) : ui.button("Saatleri gör", { href: "#dersler", "data-test": "saatler" })) + art(solo) + "</li>";
     }).join("");
     return "<section class=\"home-formats\" data-test=\"ders-turleri\"><h2>Grup dersi mi, bire bir mi?</h2><ul class=\"format-cards\">" + cards + "</ul>" +
       "<div class=\"format-notes\" data-test=\"kart-notu\"><p>İkisi de canlı. Her dersten sonra size kısa bir not gelir.</p><p><strong>Kararsız mısınız?</strong> 10 dakikalık ücretsiz tanışmada antrenöre sorun.</p></div></section>";
@@ -9422,6 +9446,7 @@ globalThis.App = globalThis.App || {};
         App.store.setSession({ applyFormat: "birebir" });
       });
       App.groupUi.bind(main);
+      bindArt(main);
     },
   });
 
