@@ -2596,7 +2596,7 @@ globalThis.App.data = (function () {
   ].concat(monthLessons);
 
   const startRounds = [
-    { id: "tur-1", days: { Cumartesi: "2027-02-06", Pazar: "2027-02-07" } },
+    { id: "tur-1", days: { Cumartesi: "2027-01-16", Pazar: "2027-01-17" } },
     { id: "tur-2", days: { Cumartesi: "2027-03-06", Pazar: "2027-03-07" } },
     { id: "tur-3", days: { Cumartesi: "2027-04-03", Pazar: "2027-04-04", Salı: "2027-04-06", Perşembe: "2027-04-08" } },
   ];
