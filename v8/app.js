@@ -9038,7 +9038,9 @@ globalThis.App.roadUi = (function () {
   const ARROW = { back: "M15 5l-7 7 7 7", on: "M9 5l7 7-7 7" };
   const CROSS = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M6 6l12 12M18 6L6 18\"/></svg>";
   const DOWN = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 5v13M6 12l6 6 6-6\"/></svg>";
+  const TICK = "<svg class=\"road-tick\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"/></svg>";
   const SAMPLES = 10;
+  const LINE = 0.62;
 
   const bend = (at) => 50 + 30 * Math.sin(at * Math.PI / 2);
 
@@ -9054,8 +9056,8 @@ globalThis.App.roadUi = (function () {
     const ui = App.ui;
     return "<li class=\"road-row\" data-stop=\"" + item.no + "\"" + place(at) + ">" + strip(at) +
       "<button type=\"button\" class=\"road-stop\" aria-haspopup=\"dialog\" data-open=\"" + item.no + "\" data-test=\"durak\">" +
-      "<span class=\"road-dot\"><span class=\"sr-only\">Seviye </span>" + item.no + "</span>" +
-      "<span class=\"road-text\"><strong>" + ui.esc(item.name) + "</strong> <span class=\"road-tags\">" + ui.esc(item.lessons ? item.tags.join(" · ") : "") + "</span><span class=\"road-skip\">Biliyorsa atlanır</span></span></button></li>";
+      "<span class=\"road-dot\"><span class=\"sr-only\">Seviye </span><span class=\"road-no\">" + item.no + "</span>" + TICK + "</span>" +
+      "<span class=\"road-text\"><strong>" + ui.esc(item.name) + "</strong> <span class=\"road-tags\">" + ui.esc(item.lessons ? item.tags.join(" · ") : "") + "</span><span class=\"road-skip\">" + item.no + ". seviye · Biliyor</span></span></button></li>";
   }
 
   function team(road, item) {
@@ -9066,9 +9068,9 @@ globalThis.App.roadUi = (function () {
   function milestone(road, item, at) {
     const ui = App.ui;
     const last = item.after === road.stops.length;
-    return "<li class=\"road-row road-prize\"" + place(at) + " data-test=\"kilometre-tasi\">" + strip(at, last) +
+    return "<li class=\"road-row road-prize\" data-after=\"" + item.after + "\"" + place(at) + " data-test=\"kilometre-tasi\">" + strip(at, last) +
       "<img src=\"" + PIECE + item.art + ".png\" alt=\"\" width=\"120\" height=\"120\" loading=\"lazy\">" +
-      "<p class=\"road-text\"><small>" + item.after + ". seviyenin sonunda</small> <strong>" + ui.esc(item.name) + "</strong> <span>" + ui.esc(item.text) + "</span>" + team(road, item) + "</p></li>";
+      "<p class=\"road-text\"><small>" + item.after + ". seviyenin sonunda</small> <strong>" + ui.esc(item.name) + TICK + "</strong> <span>" + ui.esc(item.text) + "</span>" + team(road, item) + "</p></li>";
   }
 
   function hardness(road, item) {
@@ -9095,7 +9097,7 @@ globalThis.App.roadUi = (function () {
       const part = course(item, road, at);
       at = part.next;
       return part.html;
-    }).join("") + "</div>";
+    }).join("") + "<span class=\"road-walker\" aria-hidden=\"true\" data-test=\"yuruyen\"><img src=\"" + PIECE + "piyon.png\" alt=\"\" width=\"96\" height=\"96\"></span></div>";
   }
 
   function step(road, no, way) {
@@ -9125,6 +9127,13 @@ globalThis.App.roadUi = (function () {
     }).join("") + "</div><p data-road-answer aria-live=\"polite\" data-test=\"baslangic\"></p></fieldset>";
   }
 
+  function jump(main) {
+    const target = main.querySelector(".is-start .road-stop");
+    const box = target.getBoundingClientRect();
+    window.scrollTo({ top: window.scrollY + box.top + box.height / 2 - window.innerHeight * (LINE - 0.04), behavior: App.router.calmMotion() ? "auto" : "smooth" });
+    return target;
+  }
+
   function stand(main, offer) {
     const ui = App.ui;
     const level = App.data.groupLevels.find((item) => item.applyLevel === offer.applyLevel);
@@ -9133,38 +9142,71 @@ globalThis.App.roadUi = (function () {
     main.querySelectorAll("[data-stop]").forEach((row) => {
       const no = Number(row.dataset.stop);
       row.classList.toggle("is-known", no < level.startChapter);
+      row.style.setProperty("--wait", no * 110 + "ms");
       row.classList.toggle("is-start", no === level.startChapter);
       row.querySelectorAll(".road-here").forEach((mark) => mark.remove());
       const dot = row.querySelector(".road-dot");
-      if (no === level.startChapter) dot.insertAdjacentHTML("beforeend", "<span class=\"road-here\"><img src=\"" + PIECE + "piyon.png\" alt=\"\" width=\"96\" height=\"96\"><span>Buradan başlar</span></span>");
+      if (no === level.startChapter) dot.insertAdjacentHTML("beforeend", "<span class=\"road-here\">Buradan başlar</span>");
     });
-    main.querySelector(".road-jump").addEventListener("click", () => {
-      const target = main.querySelector(".is-start .road-stop");
-      target.scrollIntoView({ block: "center", behavior: App.router.calmMotion() ? "auto" : "smooth" });
-      target.focus({ preventScroll: true });
-    });
+    main.querySelectorAll(".road-prize").forEach((row) => row.classList.toggle("is-known", Number(row.dataset.after) < level.startChapter));
+    main.querySelector(".road-jump").addEventListener("click", () => jump(main).focus({ preventScroll: true }));
     const bar = main.querySelector(".page-bar .btn-primary");
     if (bar) bar.setAttribute("data-offer", offer.id);
     App.groupUi.bind(main.querySelector("[data-road-answer]"));
   }
 
   function walk(main) {
-    const rows = Array.from(main.querySelectorAll(".road-row"));
-    if (App.router.calmMotion() || typeof IntersectionObserver !== "function") return;
-    main.querySelector(".road").classList.add("is-walking");
-    let reached = 0;
-    const reach = (count) => {
-      while (reached < count) {
-        rows[reached].classList.add("is-reached");
-        watcher.unobserve(rows[reached++]);
+    const road = main.querySelector(".road");
+    const rows = Array.from(road.querySelectorAll(".road-row"));
+    const walker = road.querySelector(".road-walker");
+    const calm = App.router.calmMotion();
+    let stood = null;
+    let waiting = false;
+
+    function reachedRow() {
+      const page = document.documentElement;
+      const left = page.scrollHeight - window.innerHeight - window.scrollY;
+      const line = Math.max(window.innerHeight * LINE, window.innerHeight - left);
+      const start = rows.findIndex((row) => row.classList.contains("is-start"));
+      const passed = calm ? 0 : rows.filter((row) => row.getBoundingClientRect().top + row.offsetHeight / 2 <= line).length - 1;
+      return Math.max(start, passed);
+    }
+
+    function place() {
+      waiting = false;
+      if (!road.isConnected) return;
+      const now = reachedRow();
+      if (!calm) rows.forEach((row, index) => row.classList.toggle("is-reached", index <= now));
+      const row = rows.slice(0, now + 1).reverse().find((one) => one.dataset.stop);
+      const dot = row.querySelector(".road-dot");
+      const box = dot.getBoundingClientRect();
+      const base = road.getBoundingClientRect();
+      walker.style.transform = "translate(" + Math.round(box.left + box.width / 2 - base.left) + "px, " + Math.round(box.top + box.height / 2 - dot.offsetHeight / 2 - base.top) + "px)";
+      if (stood && stood !== row && !calm) {
+        walker.classList.remove("is-hopping");
+        void walker.offsetWidth;
+        walker.classList.add("is-hopping");
       }
-    };
-    const watcher = new IntersectionObserver((entries) => entries.forEach((entry) => {
-      if (!entry.isIntersecting && entry.boundingClientRect.top > 0) return;
-      reach(rows.indexOf(entry.target) + 1);
-    }), { rootMargin: "0px 0px -28% 0px" });
-    rows.forEach((row) => watcher.observe(row));
-    reach(1);
+      stood = row;
+    }
+
+    function later() {
+      if (!road.isConnected) {
+        window.removeEventListener("scroll", later);
+        return;
+      }
+      if (waiting) return;
+      waiting = true;
+      requestAnimationFrame(place);
+    }
+
+    if (!calm) {
+      road.classList.add("is-walking");
+      window.addEventListener("scroll", later, { passive: true });
+    }
+    new ResizeObserver(later).observe(road);
+    place();
+    return place;
   }
 
   function render(main) {
@@ -9174,17 +9216,23 @@ globalThis.App.roadUi = (function () {
     const offers = App.groupUi.curriculum();
     const offer = App.rules.planOffer(offers, App.store.session());
     main.setAttribute("data-state", "mufredat");
-    main.innerHTML = "<header class=\"page-head mvp-head plan-head\">" + ui.sampleHead("<h1>Müfredat</h1>", plan.approved) + "<p class=\"lead\">" + plan.total + " seviyelik bir yol. Her çocuk bildiği yerden başlar.</p></header>" +
+    main.innerHTML = "<header class=\"page-head mvp-head plan-head\">" + ui.sampleHead("<h1>Müfredat</h1>", plan.approved) + "</header>" +
       picker(offers, offer) + "<p class=\"road-tip\">Konular için bir seviyeye dokunun. Başlama yerini tanışmada antrenörle netleştirirsiniz.</p>" + map(road) +
-      "<p class=\"plan-pace\">Süre çocuğa göre değişir. Her seviyenin sonunda antrenör kısa bir kontrol yapar.</p>" +
       "<dialog class=\"coach-dialog\" aria-labelledby=\"road-dialog-name\" data-road-dialog data-test=\"durak-detay\"></dialog>" +
       App.shell.contactBar("Ön başvuru yap", "#dersler", false, offer.id);
     stand(main, offer);
-    walk(main);
+    const place = walk(main);
+    const start = main.querySelector(".road-start");
+    let tapped = false;
     App.groupUi.bind(main.querySelector(".page-bar"));
-    main.querySelector(".road-start").addEventListener("change", (event) => {
+    start.addEventListener("pointerdown", () => { tapped = true; });
+    start.addEventListener("keydown", () => { tapped = false; });
+    start.addEventListener("change", (event) => {
       App.store.setSession({ planOffer: event.target.value });
       stand(main, offers.find((item) => item.id === event.target.value));
+      main.querySelector(".road").classList.add("is-chosen");
+      place();
+      if (tapped) jump(main);
     });
     const dialog = main.querySelector("[data-road-dialog]");
     App.sheet.bind(dialog, main.querySelectorAll("[data-open]"), (button) => detail(road, Number(button.dataset.open)));

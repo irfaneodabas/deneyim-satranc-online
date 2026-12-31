@@ -2458,11 +2458,6 @@ html:has(.coach-dialog[open]) {
   margin: var(--space-6) 0 var(--space-3);
 }
 
-.plan-pace {
-  margin: 0 0 var(--space-3);
-  font-weight: 600;
-}
-
 .plan-out {
   display: grid;
   width: 100%;

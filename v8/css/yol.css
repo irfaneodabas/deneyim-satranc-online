@@ -78,6 +78,7 @@
 }
 
 .road {
+  position: relative;
   display: grid;
   overflow: clip;
   border-radius: 20px;
@@ -219,6 +220,7 @@
 
 .road-strip path {
   stroke: rgb(255 255 255 / 45%);
+  stroke: color-mix(in srgb, #fff 45%, var(--land));
   stroke-width: 26px;
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
@@ -305,8 +307,35 @@
   font-size: var(--fs-s);
 }
 
-.is-known .road-dot {
-  background: #fff;
+.road-tick {
+  display: none;
+  width: 30px;
+  height: 30px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.is-known .road-tick {
+  display: inline-block;
+}
+
+.road-text .road-tick {
+  width: 20px;
+  height: 20px;
+  margin-left: 4px;
+  stroke: var(--dot-lip);
+  vertical-align: -4px;
+}
+
+.is-known .road-no {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
 }
 
 .road-skip,
@@ -316,39 +345,48 @@
 
 .is-known .road-skip {
   display: block;
-  color: var(--ink-soft);
+  color: var(--dot-lip);
   font-size: var(--fs-s);
+  font-weight: 600;
 }
 
 .road-here {
   position: absolute;
-  bottom: calc(100% - 8px);
-  left: 50%;
-  display: grid;
-  justify-items: center;
-  width: 58px;
-  margin-left: -29px;
-  pointer-events: none;
-}
-
-.road-here img {
-  width: 58px;
-  height: 58px;
-  object-fit: contain;
-}
-
-.road-here span {
-  position: absolute;
-  top: 12px;
-  left: 54px;
+  bottom: calc(100% + 8px);
+  left: calc(50% + 28px);
   padding: 3px 10px;
-  border: 1px solid var(--ink);
   border-radius: var(--radius-pill);
   background: var(--ink);
   color: #fff;
   font-size: var(--fs-s);
   font-weight: 600;
+  line-height: 1.4;
   white-space: nowrap;
+  pointer-events: none;
+}
+
+.road-walker {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.road-walker img {
+  position: absolute;
+  bottom: -9px;
+  left: -28px;
+  width: 56px;
+  height: 56px;
+  max-width: none;
+  object-fit: contain;
+}
+
+.road-row:first-child {
+  padding-top: 34px;
 }
 
 .road-row.is-start {
@@ -369,10 +407,6 @@
 
 .road-row:last-child {
   padding-bottom: var(--space-5);
-}
-
-.road + .plan-pace {
-  margin-top: var(--space-4);
 }
 
 .road-prize > img {
@@ -649,6 +683,10 @@
     --lane: 240px;
   }
 
+  .road-row:first-child:not(.is-start) {
+    padding-top: 0;
+  }
+
   .road-course:first-child .road-row:first-child > .road-strip {
     clip-path: inset(50% -20px 0);
   }
@@ -721,8 +759,16 @@
     animation: road-land 420ms var(--ease-enter) both;
   }
 
-  .road-here img {
-    animation: road-hop 2.4s ease-in-out 600ms 3;
+  .is-walking .road-walker {
+    transition: transform 320ms var(--ease-standard);
+  }
+
+  .road-walker.is-hopping img {
+    animation: road-hop 320ms ease-out;
+  }
+
+  .is-chosen .is-known .road-dot .road-tick {
+    animation: road-tick 380ms var(--ease-emph) var(--wait, 0ms) backwards;
   }
 
   .coach-dialog[open] .road-sheet.is-turned {
@@ -748,12 +794,15 @@
 }
 
 @keyframes road-hop {
-  20% {
-    transform: translateY(-8px);
+  45% {
+    transform: translateY(-20px) rotate(-6deg);
   }
+}
 
-  40% {
-    transform: none;
+@keyframes road-tick {
+  from {
+    opacity: 0;
+    transform: scale(2.4) rotate(-20deg);
   }
 }
 
