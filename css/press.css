@@ -7,8 +7,7 @@
 button.coach,
 .coach-close,
 .menu-toggle,
-.faq summary,
-.plan-more summary {
+.faq summary {
   --press: on;
   --lip: 0px;
   --lip-ink: var(--line-strong);
@@ -52,8 +51,7 @@ button.coach {
 }
 
 .coach-close,
-.faq summary,
-.plan-more summary {
+.faq summary {
   --lip-ink: transparent;
 }
 
@@ -67,16 +65,15 @@ button.coach {
   button.coach,
   .coach-close,
   .menu-toggle,
-  .faq summary,
-  .plan-more summary {
+  .faq summary {
     -webkit-tap-highlight-color: transparent;
   }
 
-  :is(.btn, .home-answer, .home-test, .slot, button.coach, .coach-close, .menu-toggle, .faq summary, .plan-more summary, .pick > span, .slot-card > span) {
+  :is(.btn, .home-answer, .home-test, .slot, button.coach, .coach-close, .menu-toggle, .faq summary, .pick > span, .slot-card > span) {
     transition: transform 140ms var(--ease-standard), box-shadow 140ms var(--ease-standard), background-color 140ms var(--ease-standard), border-color 140ms var(--ease-standard), color 140ms var(--ease-standard);
   }
 
-  :is(.btn, .home-answer, .home-test, .slot, button.coach, .coach-close, .menu-toggle, .faq summary, .plan-more summary):is(:hover, .is-pressed)::after {
+  :is(.btn, .home-answer, .home-test, .slot, button.coach, .coach-close, .menu-toggle, .faq summary):is(:hover, .is-pressed)::after {
     content: "";
     position: absolute;
     inset: -8px 0;
@@ -88,7 +85,7 @@ button.coach {
 }
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  :is(.btn, .home-answer, .home-test, .slot, button.coach, .coach-close, .menu-toggle, .faq summary, .plan-more summary):not(:disabled, [aria-disabled="true"]):hover,
+  :is(.btn, .home-answer, .home-test, .slot, button.coach, .coach-close, .menu-toggle, .faq summary):not(:disabled, [aria-disabled="true"]):hover,
   :is(.pick, .slot-card):hover > input:enabled + span {
     box-shadow: 0 calc(var(--lip) + 2px) 0 var(--lip-ink);
     transform: translateY(-2px);
@@ -96,7 +93,7 @@ button.coach {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :is(.btn, .home-answer, .home-test, .slot, button.coach, .coach-close, .menu-toggle, .faq summary, .plan-more summary):not(:disabled, [aria-disabled="true"]).is-pressed,
+  :is(.btn, .home-answer, .home-test, .slot, button.coach, .coach-close, .menu-toggle, .faq summary):not(:disabled, [aria-disabled="true"]).is-pressed,
   :is(.pick, .slot-card).is-pressed > input:enabled + span {
     box-shadow: 0 0 0 var(--lip-ink);
     transform: translateY(max(var(--lip), 2px));

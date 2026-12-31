@@ -949,6 +949,13 @@ globalThis.App.rules = (function () {
     return Object.assign(file, { missing: [...new Set(missing)] });
   }
 
+  const KEPT_APPLICATIONS = 8;
+
+  function keptApplications(session, added) {
+    const kept = session.applications || (session.application ? [session.application] : []);
+    return (added ? [added].concat(kept) : kept).slice(0, KEPT_APPLICATIONS);
+  }
+
   function trustLines(club) {
     return (club.trust || []).map((line) => (typeof line === "string" ? line : line.approved ? line.text : line.until)).filter(Boolean);
   }
@@ -971,6 +978,25 @@ globalThis.App.rules = (function () {
       weekday = new Date(deadline + TURKEY_OFFSET).getUTCDay();
     } while (weekday === 0 || weekday === 6);
     return now.getTime() > deadline;
+  }
+
+  function clubAlerts(data, now) {
+    const time = now.getTime();
+    const list = [];
+    const add = (tab, key, title, text) => list.push({ tab, key, title, text });
+    const coachOf = (group) => data.coaches.find((coach) => coach.groups.indexOf(group) !== -1);
+    data.calls.filter((call) => ["kabul", "vazgecti"].indexOf(call.result) === -1 && callOverdue(call.arrivedAt, now)).forEach((call) => add("basvurular", call.id, (call.child || "Adsız") + ": velisini arayın", "Başvurudan sonra bir iş günü geçti"));
+    data.students.filter((child) => child.taken > 0 && !child.paid).forEach((child) => add("ogrenciler", child.id, child.name + ": ödemesini isteyin", child.taken + " ders aldı, ödeme işaretli değil"));
+    data.lessons.filter((lesson) => lesson.status === "planlandi" && lesson.children.length).forEach((lesson) => {
+      const start = Date.parse(lesson.startsAt);
+      const coach = coachOf(lesson.group);
+      if (!coach) return;
+      if (Date.parse(lesson.endsAt) <= time) add("antrenorler", coach.email, coach.name + ": ders notu eksik", lesson.group);
+      else if (start - time <= DAY && !lesson.link) add("antrenorler", coach.email, coach.name + ": ders linki eksik", lesson.group);
+    });
+    data.groups.filter((group) => group.taken > 0 && !coachOf(group.name)).forEach((group) => add("antrenorler", "yeni", group.name, "Bu grubun antrenörü yok"));
+    data.students.filter((child) => child.total > 0 && child.total - child.taken <= 1).forEach((child) => add("ogrenciler", child.id, child.name + ": devam edecek mi, sorun", child.total === child.taken ? "Dersleri bitti" : "Son dersi kaldı"));
+    return list;
   }
 
   function coachHasDetail(coach) {
@@ -1777,9 +1803,14 @@ globalThis.App.rules = (function () {
     return /^https:\/\/apps\.apple\.com\/[^\s]+$/.test(String(href || "")) ? href : null;
   }
 
-  function levelChapters(curriculum, level) {
-    const first = curriculum.chapters.findIndex((chapter) => chapter.no === level.startChapter);
-    return first === -1 ? [] : curriculum.chapters.slice(first, first + curriculum.shownPerLevel);
+  function curriculumRoad(curriculum, plan) {
+    const stops = curriculum.road.stops.map((item, index) => {
+      const no = index + 1;
+      const chapter = curriculum.chapters.find((one) => one.no === no);
+      const detail = plan.chapters.find((one) => one.no === no);
+      return Object.assign({ no, title: chapter ? chapter.title : plan.later[no - curriculum.chapters.length - 1], lessons: detail ? detail.lessons.length : 0, topics: detail ? detail.lessons : item.tags, example: detail ? detail.example : null }, item, { goal: chapter ? chapter.goal : "" });
+    });
+    return { stops, courses: curriculum.road.courses, milestones: curriculum.road.milestones };
   }
 
   function curriculumPath(curriculum, plan, level) {
@@ -1856,8 +1887,8 @@ globalThis.App.rules = (function () {
     earlyAccess,
     testNote,
     quizPath,
-    levelChapters,
     curriculumPath,
+    curriculumRoad,
     planOffer,
     packMonths,
     packBoxes,
@@ -1964,7 +1995,9 @@ globalThis.App.rules = (function () {
     coachHasDetail,
     enrollmentOpen,
     callOverdue,
+    clubAlerts,
     trustLines,
+    keptApplications,
     shortName,
     proof,
     pickSlot,
@@ -2058,12 +2091,14 @@ globalThis.App.data = (function () {
       "Birinci Lig'de takım",
       "12 ve 18 yaş altında Bursa şampiyonlukları",
     ],
+    trustIcons: ["tesis", "belge", "milli", "lig", "tac"],
+    headline: "20 yıldır Bursa'dayız",
     aim: "Zeki, çevik ve ahlaklı sporcular yetiştirmek",
     counters: [
-      { value: "20 yıl", label: "2006'dan beri Bursa'da", approved: true },
-      { value: "1.071+", label: "aktif sporcu", approved: true },
-      { value: "34", label: "milli sporcu", approved: true },
-      { value: "16", label: "antrenör", approved: true },
+      { value: "20 yıl", label: "2006'dan beri", badge: "kalkan", piece: "king", approved: true },
+      { value: "1.071+", label: "aktif sporcu", badge: "altigen", piece: "pawn", approved: true },
+      { value: "34", label: "milli sporcu", badge: "madalya", piece: "queen", approved: true },
+      { value: "16", label: "antrenör", badge: "yildiz", piece: "knight", approved: true },
     ],
     trustLine: ["2006'dan beri Bursa'da", "Bakanlık ruhsatlı tesis", "Kadroda Milli Takım antrenörü"],
     contact: {
@@ -2369,10 +2404,11 @@ globalThis.App.data = (function () {
     test: { title: "Ücretsiz seviye testi", note: "Emin değilseniz buradan başlayın" },
     payNote: "Şimdi ödeme yok.",
     how: [
-      ["Ön başvuru yaparsınız", "2 dakika sürer."],
-      ["Antrenör bir iş günü içinde arar", "10 dakikalık ücretsiz tanışma. Seviyeyi ve saati birlikte belirlersiniz."],
-      ["Ödersiniz, ders başlar", "Ödeme bağlantınız WhatsApp'tan gelir. İlk dersten önce girişi birlikte deneriz."],
+      { title: "Başvurun", short: "2 dakika", text: "Formu doldurursunuz. Şimdi ödeme yok." },
+      { title: "Tanışın", short: "10 dk, ücretsiz", text: "Antrenör bir iş günü içinde arar. Saati birlikte seçersiniz." },
+      { title: "Başlayın", short: "Canlı ders", text: "Ödeme bağlantınız WhatsApp'tan gelir. Ödersiniz, ders başlar." },
     ],
+    monthApproved: false,
     guarantee: { shown: false, text: "" },
     video: { src: "", poster: "", title: "Örnek dersten bir bölüm" },
     faq: [
@@ -2394,7 +2430,6 @@ globalThis.App.data = (function () {
 
   const curriculum = {
     approved: true,
-    quizApproved: false,
     stages: [
       { title: "Oyunu öğrenir", learns: "Taşlar, kurallar, taşını korumak, oyunu kazanarak bitirmek", goal: "Baştan sona yardımsız oyun oynar" },
       { title: "Fırsatı görür", learns: "Rakibin açığından taş kazanmak, iki hamlede mat", goal: "İlk turnuvasına hazır olur" },
@@ -2412,20 +2447,60 @@ globalThis.App.data = (function () {
       { title: "Müfredat ve konular eşleştirilir", text: "Çocuğunuz bildiği yerden başlar." },
       { title: "Seviyesi takip edilir", text: "Müfredata ve derslerdeki performansına göre." },
     ],
-    shownPerLevel: 4,
+    road: {
+      courses: [
+        { from: 1, to: 6, name: "Oyunu öğrenir", goal: "Baştan sona yardımsız oyun oynar", adds: "Taşlar, kurallar, temel matlar", tone: "yesil" },
+        { from: 7, to: 12, name: "Fırsatı görür", goal: "İlk turnuvasına hazırlanır", adds: "Taş kazanmak, iki hamlede mat", tone: "sari" },
+        { from: 13, to: 18, name: "Plan kurar", goal: "Planını kendi sözüyle anlatır", adds: "Kimin iyi durumda olduğunu anlamak", tone: "mor" },
+        { from: 19, to: 24, name: "Kendi oyununu inceler", goal: "Hatasını ve daha iyi hamleyi bulur", adds: "Birkaç hamle ilerisini düşünmek", tone: "gece" },
+      ],
+      stops: [
+        { name: "Tahta ve taşlar", tags: ["Altı taş", "Diziliş"] },
+        { name: "Al ve koru", tags: ["Taşını koru", "Taşların değeri"] },
+        { name: "Şah ve mat", tags: ["Şah çekmek", "Tek hamlede mat"] },
+        { name: "Özel kurallar", tags: ["Rok", "Terfi", "Pat"], terms: ["Rok: şah ile kalenin aynı hamlede oynadığı, şahı güvene alan özel hamle.", "Terfi: son sıraya varan piyon vezir, kale, fil ya da at olur.", "Pat: şah tehdit altında değil ama oynayacak hamle yok. Oyun berabere."] },
+        { name: "Kazandıran matlar", tags: ["Vezirle mat", "Çoban matı"] },
+        { name: "Oyuna iyi başlamak", tags: ["Şahı güvene almak"], terms: ["Küçük yaşta yalnız kare adı ve saate basmak yeter."] },
+        { name: "Çatal", tags: ["Vezirle çatal", "Atla çatal"], terms: ["Çatal: tek taşla iki hedefe birden saldırmak."] },
+        { name: "Açmaz ve şiş", tags: ["Açmazdan kurtulmak"], terms: ["Açmaz: taş çekilirse arkasındaki daha değerli taş açıkta kalır. Arkadaki şahsa taş o çizgiden çıkamaz.", "Şiş: öndeki değerli taş kaçınca arkasındaki alınabilir."] },
+        { name: "Savunmayı bozmak", tags: ["Koruyanı yok etmek"] },
+        { name: "İki hamlede mat", tags: ["Mat kalıpları"] },
+        { name: "Piyon oyunsonu", tags: ["Kazanır mı, berabere mi"], terms: ["Opozisyon: iki şahın, arada tek kare kalacak şekilde karşı karşıya durması."] },
+        { name: "İlk turnuva", tags: ["Kurallar", "Uzun oyun"] },
+        { name: "Saptırma ve çekme", tags: ["Saptırma", "Çekme", "Engelleme"] },
+        { name: "Son sıra zayıflığı", tags: ["Sürekli şah"] },
+        { name: "Plan kurmak", tags: ["Oyun ortası"] },
+        { name: "Piyon yapıları", tags: [] },
+        { name: "Mat ve feda", tags: ["Tipik matlar", "Feda"] },
+        { name: "Konum değerlendirmek", tags: [] },
+        { name: "Hamle hesabı", tags: ["Aday hamleler"] },
+        { name: "Açılışlar 1", tags: ["Açık oyunlar"] },
+        { name: "Açılışlar 2", tags: ["Yarı açık oyunlar", "Kapalı oyunlar"] },
+        { name: "Güçlü kare", tags: ["İyi fil", "Kötü fil"] },
+        { name: "Şaha saldırı", tags: [] },
+        { name: "Oyunsonu ve analiz", tags: ["Oyunsonu ilkeleri", "Oyun analizi"] },
+      ],
+      milestones: [
+        { after: 4, name: "İlk tam oyunum", text: "Bir oyunu yardımsız bitirir.", art: "tay" },
+        { after: 6, name: "Oyunu öğrendim", text: "Amaçla başlar, öndeyken mat etmeyi bilir.", art: "fil" },
+        { after: 12, name: "Oyunumu yazıyorum", text: "Oyununu yazar, hatasını arar.", art: "kale" },
+        { after: 18, name: "Planım var", text: "Planını kendi sözüyle anlatır.", art: "vezir" },
+        { after: 24, name: "Kendi oyunumu inceliyorum", text: "Hatasını ve daha iyi hamleyi bulur.", art: "sah" },
+      ],
+    },
     total: 24,
     chapters: [
       { no: 1, title: "Tahta ve taşlar", goal: "Taşları dizer, altı taşı yürütür." },
       { no: 2, title: "Taş almak ve korumak", goal: "Taşını kurtarır, değişimi sayar." },
       { no: 3, title: "Şah ve mat", goal: "Şah ile matı ayırır, tek hamlede mat bulur." },
       { no: 4, title: "Özel kurallar", goal: "Temel kuralları bilir, oyununu bitirir." },
-      { no: 5, title: "Kazandıran matlar", goal: "Önde olduğu oyunu mat eder." },
+      { no: 5, title: "Kazandıran matlar", goal: "Öndeyken mat etmeyi bilir." },
       { no: 6, title: "Oyuna iyi başlamak", goal: "İlk 10 hamleyi amaçla oynar." },
-      { no: 7, title: "Çatal", goal: "Çatalı bulur, rakibinkini söyler." },
+      { no: 7, title: "Çatal", goal: "Çatalı bulur, rakibin çatal tehdidini de söyler." },
       { no: 8, title: "Açmaz ve şiş", goal: "Açmaz ile şişi ayırır." },
       { no: 9, title: "Savunmayı bozmak", goal: "İki hamlelik kazancı anlatır." },
       { no: 10, title: "İki hamlede mat", goal: "İki hamlede mat bulur." },
-      { no: 11, title: "Piyon oyunsonu", goal: "Sonucu ve sebebini söyler." },
+      { no: 11, title: "Piyon oyunsonu", goal: "Oyun kazanılır mı, berabere mi, sebebiyle söyler." },
       { no: 12, title: "İlk turnuva", goal: "Oyununu yazar, bir hatasını bulur." },
     ],
   };
@@ -2530,7 +2605,7 @@ globalThis.App.data = (function () {
   ].concat(monthLessons);
 
   const startRounds = [
-    { id: "tur-1", days: { Cumartesi: "2027-02-06", Pazar: "2027-02-07" } },
+    { id: "tur-1", days: { Cumartesi: "2027-01-16", Pazar: "2027-01-17" } },
     { id: "tur-2", days: { Cumartesi: "2027-03-06", Pazar: "2027-03-07" } },
     { id: "tur-3", days: { Cumartesi: "2027-04-03", Pazar: "2027-04-04", Salı: "2027-04-06", Perşembe: "2027-04-08" } },
   ];
@@ -3699,6 +3774,50 @@ globalThis.App.board = (function () {
 ;
 globalThis.App = globalThis.App || {};
 
+globalThis.App.classScene = (function () {
+  const FACES = {
+    grup: ["kivircik", "gozluklu", "sarisin", "kizil"],
+    birebir: ["antrenor", "kivircik"],
+  };
+  const calm = globalThis.matchMedia ? globalThis.matchMedia("(prefers-reduced-motion: reduce)") : { matches: true };
+
+  function face(name) {
+    const image = (pose) => "<img class=\"is-" + pose + "\" src=\"img/ders/" + name + "-" + pose + ".webp\" alt=\"\" width=\"240\" height=\"240\" loading=\"lazy\" draggable=\"false\">";
+    return "<i>" + image("sakin") + image("sevinc") + "</i>";
+  }
+
+  function draw(id) {
+    return "<span class=\"scene is-" + id + "\" data-scene=\"" + id + "\" data-test=\"ders-ekrani\" aria-hidden=\"true\">" + FACES[id].map(face).join("") + "</span>";
+  }
+
+  function wave(node) {
+    if (calm.matches || node.classList.contains("is-playing")) return;
+    const faces = Array.from(node.children);
+    node.classList.add("is-playing");
+    faces.forEach((item, index) => setTimeout(() => item.classList.add("is-up"), index * 220));
+    setTimeout(() => {
+      faces.forEach((item) => item.classList.remove("is-up"));
+      node.classList.remove("is-playing");
+    }, 2600);
+  }
+
+  function bind(main) {
+    const seen = new IntersectionObserver((entries) => entries.filter((entry) => entry.isIntersecting).forEach((entry) => {
+      seen.unobserve(entry.target);
+      wave(entry.target);
+    }), { threshold: 1 });
+    main.querySelectorAll("[data-scene]").forEach((node) => {
+      node.addEventListener("click", () => wave(node));
+      seen.observe(node);
+    });
+  }
+
+  return { draw, bind };
+})();
+
+;
+globalThis.App = globalThis.App || {};
+
 globalThis.App.sitemap = (function () {
   const HOME = "ana";
   const OPEN = ["ana", "dersler", "dersler/:id", "mufredat", "antrenorler", "piyon", "seviye", "basvuru", "basvuru-veli", "basvuru-alindi", "profil", "aydinlatma", "iletisim", "odeme/:id"];
@@ -3712,6 +3831,8 @@ globalThis.App.sitemap = (function () {
     { label: "Piyon", to: "piyon" },
     { label: "Profil", to: "profil" },
   ];
+  const TABS = ["dersler", "mufredat", "antrenorler", "piyon"];
+  const TABS_ON = ["ana", "dersler", "mufredat", "antrenorler", "piyon", "profil", "iletisim"];
   const LEGAL = [
     { label: "İletişim", to: "iletisim" },
     { label: "Aydınlatma metni", to: "aydinlatma" },
@@ -3735,7 +3856,11 @@ globalThis.App.sitemap = (function () {
     return null;
   }
 
-  return { menu: () => ready(MENU), legal: () => ready(LEGAL), redirect };
+  function tabs(routeName) {
+    return TABS_ON.indexOf(routeName) === -1 ? [] : ready(MENU).filter((item) => TABS.indexOf(item.to) !== -1);
+  }
+
+  return { menu: () => ready(MENU), tabs, legal: () => ready(LEGAL), redirect };
 })();
 
 ;
@@ -4380,6 +4505,10 @@ globalThis.App.shell = (function () {
       "<div class=\"menu-actions\">" + (applying ? "" : "<a class=\"btn btn-primary\" href=\"#dersler\">Ön başvuru yap</a>") +
       "<a class=\"btn btn-ghost\" href=\"" + App.data.club.contact.whatsappHref + "\" target=\"_blank\" rel=\"noopener\">WhatsApp'tan yazın</a></div>" +
       "<ul class=\"menu-legal\">" + pageLinks(App.sitemap.legal(), name) + "</ul></div>";
+    const tabs = App.sitemap.tabs(name);
+    const strip = document.getElementById("page-tabs");
+    strip.hidden = !tabs.length;
+    strip.innerHTML = tabs.length ? "<ul>" + pageLinks(tabs, name) + "</ul>" : "";
     setMenu(false);
     const bar = document.getElementById("tabbar");
     if (bar) bar.innerHTML = "";
@@ -7332,7 +7461,7 @@ globalThis.App.levelUi = (function () {
     const options = question.options.map((option) =>
       "<label class=\"slot\"><input type=\"radio\" name=\"answer\" value=\"" + ui.esc(option[0]) + "\"" + (answers[question.id] === option[0] ? " checked" : "") + "><span>" + ui.esc(option[1]) + "</span></label>").join("");
     main.setAttribute("data-state", child ? "seviye:soru" : "seviye:veli");
-    main.innerHTML = "<header class=\"page-head mvp-head" + (question.fen ? " quiz-head-hidden" : "") + "\">" + (at === 0 ? ui.sampleHead("<h1>Seviye testi</h1>", App.data.curriculum.quizApproved) : "<h1>Seviye testi</h1>") + "</header>" +
+    main.innerHTML = "<header class=\"page-head mvp-head" + (question.fen ? " quiz-head-hidden" : "") + "\">" + "<h1>Seviye testi</h1>" + "</header>" +
       "<div class=\"level-bar\" data-test=\"seviye-cubuk\" role=\"progressbar\" aria-label=\"Test ilerlemesi\" aria-valuemin=\"0\" aria-valuemax=\"100\" aria-valuenow=\"" + percent + "\"><span style=\"width:" + Math.min(shownPercent, percent) + "%\"></span></div>" +
       "<p class=\"level-counter\" data-test=\"seviye-sayac\">Soru " + (at + 1) + (child ? " · soruyu siz okuyun, çocuğunuz tahtaya bakıp söylesin" : "") + "</p>" +
       "<form id=\"level-form\" class=\"quiz\" novalidate><fieldset class=\"quiz-question\"><legend>" + ui.esc(question.text) + "</legend>" + (question.fen ? App.board.board(question.fen) : "") + "<div class=\"quiz-options\">" + options + "</div></fieldset>" +
@@ -8575,8 +8704,39 @@ globalThis.App.groupUi = (function () {
   return { catalog, curriculum, bind, lessonCount, groupSize, stepBar };
 })();
 
-globalThis.App.coachCard = (function () {
+globalThis.App.sheet = (function () {
   const CLOSE_MS = 180;
+
+  function bind(dialog, buttons, content) {
+    let opener = null;
+    const close = () => {
+      if (!dialog.open || dialog.classList.contains("is-closing")) return;
+      const still = globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      dialog.classList.add("is-closing");
+      setTimeout(() => {
+        dialog.classList.remove("is-closing");
+        dialog.close();
+        if (opener && opener.isConnected) opener.focus({ preventScroll: true });
+      }, still ? 0 : CLOSE_MS);
+    };
+    buttons.forEach((button) => button.addEventListener("click", () => {
+      opener = button;
+      dialog.innerHTML = content(button);
+      dialog.showModal();
+    }));
+    dialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      close();
+    });
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog || event.target.closest("[data-close]")) close();
+    });
+  }
+
+  return { bind };
+})();
+
+globalThis.App.coachCard = (function () {
   const KING = "<svg viewBox=\"0 0 160 200\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M76 48h8v9h9v8h-9v12h-8V65h-9v-8h9zM80 80c7 0 12 4 14 10 17-5 29 4 27 19-2 12-13 20-19 31H58c-6-11-17-19-19-31-2-15 10-24 27-19 2-6 7-10 14-10zM57 145h46l3 9H54zM48 159h64c3 0 5 2 5 5v6H43v-6c0-3 2-5 5-5z\"/></svg>";
   const ARROW = "<svg class=\"coach-arrow\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M5 12h13M13 6l6 6-6 6\"/></svg>";
   const CROSS = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M6 6l12 12M18 6L6 18\"/></svg>";
@@ -8613,30 +8773,7 @@ globalThis.App.coachCard = (function () {
 
   function bind(main, coaches) {
     const dialog = main.querySelector("[data-coach-dialog]");
-    if (!dialog) return;
-    let opener = null;
-    const close = () => {
-      if (!dialog.open || dialog.classList.contains("is-closing")) return;
-      const still = globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      dialog.classList.add("is-closing");
-      setTimeout(() => {
-        dialog.classList.remove("is-closing");
-        dialog.close();
-        if (opener && opener.isConnected) opener.focus({ preventScroll: true });
-      }, still ? 0 : CLOSE_MS);
-    };
-    main.querySelectorAll("[data-coach]").forEach((button) => button.addEventListener("click", () => {
-      opener = button;
-      dialog.innerHTML = detail(coaches[Number(button.dataset.coach)]);
-      dialog.showModal();
-    }));
-    dialog.addEventListener("cancel", (event) => {
-      event.preventDefault();
-      close();
-    });
-    dialog.addEventListener("click", (event) => {
-      if (event.target === dialog || event.target.closest("[data-close]")) close();
-    });
+    if (dialog) globalThis.App.sheet.bind(dialog, main.querySelectorAll("[data-coach]"), (button) => detail(coaches[Number(button.dataset.coach)]));
   }
 
   return { item, bind };
@@ -8978,6 +9115,225 @@ globalThis.App.planUi = (function () {
 ;
 globalThis.App = globalThis.App || {};
 
+globalThis.App.roadUi = (function () {
+  const App = globalThis.App;
+  const PIECE = "img/piyon/karakter/";
+  const ARROW = { back: "M15 5l-7 7 7 7", on: "M9 5l7 7-7 7" };
+  const CROSS = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M6 6l12 12M18 6L6 18\"/></svg>";
+  const DOWN = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 5v13M6 12l6 6 6-6\"/></svg>";
+  const TICK = "<svg class=\"road-tick\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"/></svg>";
+  const SAMPLES = 10;
+  const LINE = 0.62;
+
+  const bend = (at) => 50 + 30 * Math.sin(at * Math.PI / 2);
+
+  function strip(at, last) {
+    const points = Array.from({ length: (last ? SAMPLES / 2 : SAMPLES) + 1 }, (item, index) => bend(at - 0.5 + index / SAMPLES).toFixed(1) + " " + (index * 100 / SAMPLES)).join(" L");
+    const line = (name) => "<svg class=\"road-strip" + name + "\" viewBox=\"0 0 100 100\" preserveAspectRatio=\"none\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M" + points + "\"/><path d=\"M" + points + "\"/></svg>";
+    return line("") + line(" is-walked");
+  }
+
+  const place = (at) => " style=\"--at:" + bend(at).toFixed(1) + "%\"";
+
+  function stop(item, at) {
+    const ui = App.ui;
+    return "<li class=\"road-row\" data-stop=\"" + item.no + "\"" + place(at) + ">" + strip(at) +
+      "<button type=\"button\" class=\"road-stop\" aria-haspopup=\"dialog\" data-open=\"" + item.no + "\" data-test=\"durak\">" +
+      "<span class=\"road-dot\"><span class=\"sr-only\">Seviye </span><span class=\"road-no\">" + item.no + "</span>" + TICK + "</span>" +
+      "<span class=\"road-text\"><strong>" + ui.esc(item.name) + "</strong> <span class=\"road-tags\">" + ui.esc(item.lessons ? item.tags.join(" · ") : "") + "</span><span class=\"road-skip\">" + item.no + ". seviye · Biliyor</span></span></button></li>";
+  }
+
+  function team(road, item) {
+    const joined = road.milestones.filter((one) => one.after <= item.after).map((one) => one.art);
+    return "<span class=\"road-team\" data-test=\"takim\">" + ["piyon"].concat(joined).map((art) => "<img src=\"" + PIECE + art + ".png\" alt=\"\" width=\"60\" height=\"60\" loading=\"lazy\">").join("") + "</span>";
+  }
+
+  function milestone(road, item, at) {
+    const ui = App.ui;
+    const last = item.after === road.stops.length;
+    return "<li class=\"road-row road-prize\" data-after=\"" + item.after + "\"" + place(at) + " data-test=\"kilometre-tasi\">" + strip(at, last) +
+      "<img src=\"" + PIECE + item.art + ".png\" alt=\"\" width=\"120\" height=\"120\" loading=\"lazy\">" +
+      "<p class=\"road-text\"><small>" + item.after + ". seviyenin sonunda</small> <strong>" + ui.esc(item.name) + TICK + "</strong> <span>" + ui.esc(item.text) + "</span>" + team(road, item) + "</p></li>";
+  }
+
+  function hardness(road, item) {
+    const level = road.courses.indexOf(item) + 1;
+    return "<span class=\"road-hard\" role=\"img\" aria-label=\"Zorluk: " + road.courses.length + " üzerinden " + level + "\">" + road.courses.map((one, index) => "<i" + (index < level ? " class=\"is-on\"" : "") + "></i>").join("") + "</span>";
+  }
+
+  function course(item, road, start) {
+    const ui = App.ui;
+    const first = road.courses[0] === item;
+    let at = start;
+    const rows = road.stops.filter((stopItem) => stopItem.no >= item.from && stopItem.no <= item.to).map((stopItem) => {
+      const prize = road.milestones.find((one) => one.after === stopItem.no);
+      return stop(stopItem, at++) + (prize ? milestone(road, prize, at++) : "");
+    }).join("");
+    const lessons = road.stops.reduce((sum, stopItem) => sum + (stopItem.no >= item.from && stopItem.no <= item.to ? stopItem.lessons : 0), 0);
+    return { next: at, html: "<section class=\"road-course\" data-tone=\"" + item.tone + "\" data-test=\"kurs\"><header class=\"road-sign\"><p>Seviye " + item.from + "-" + item.to + (lessons ? " · yaklaşık " + lessons + " ders" : "") + "</p>" + hardness(road, item) + "<h2>" + ui.esc(item.name) + "</h2><p class=\"road-adds\">" + (first ? "" : "<b>Üstüne ekler:</b> ") + ui.esc(item.adds) + "</p></header>" +
+      "<ol class=\"road-rows\">" + rows + "</ol></section>" };
+  }
+
+  function map(road) {
+    let at = 0;
+    return "<div class=\"road\" data-test=\"yol\">" + road.courses.map((item) => {
+      const part = course(item, road, at);
+      at = part.next;
+      return part.html;
+    }).join("") + "<span class=\"road-walker\" aria-hidden=\"true\" data-test=\"yuruyen\"><img src=\"" + PIECE + "piyon.png\" alt=\"\" width=\"96\" height=\"96\"></span></div>";
+  }
+
+  function step(road, no, way) {
+    const near = road.stops.find((item) => item.no === no);
+    if (!near) return "<span></span>";
+    return "<button type=\"button\" class=\"road-step is-" + way + "\" data-go=\"" + no + "\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"" + ARROW[way] + "\"/></svg><span><span class=\"sr-only\">" + (way === "on" ? "Sonraki" : "Önceki") + " seviye: </span>" + App.ui.esc(near.name) + "</span></button>";
+  }
+
+  function detail(road, no) {
+    const ui = App.ui;
+    const item = road.stops.find((one) => one.no === no);
+    const tone = road.courses.find((one) => no >= one.from && no <= one.to);
+    return "<div class=\"coach-sheet road-sheet" + (item.example ? " has-board" : "") + "\" data-tone=\"" + tone.tone + "\"><button type=\"button\" class=\"coach-close\" aria-label=\"Kapat\" data-close>" + CROSS + "</button>" +
+      "<div class=\"road-info\"><p class=\"road-where\"><span class=\"road-dot\" aria-hidden=\"true\">" + no + "</span>" + no + ". seviye · " + ui.esc(tone.name) + "</p><h2 id=\"road-dialog-name\" tabindex=\"-1\">" + ui.esc(item.title) + "</h2>" +
+      "<p class=\"road-out\"><span>" + (item.goal ? "Sonunda" : tone.to + ". seviyenin sonunda") + "</span> " + ui.esc(item.goal || tone.goal) + "</p>" +
+      (item.topics.length ? "<h3>Konular" + (item.lessons ? " <small>" + item.lessons + " ders</small>" : "") + "</h3><ul class=\"road-topics\" data-test=\"durak-konular\">" + item.topics.map((topic) => "<li>" + ui.esc(topic) + "</li>").join("") + "</ul>" : "") +
+      (item.terms ? "<ul class=\"road-terms\">" + item.terms.map((term) => "<li>" + ui.esc(term) + "</li>").join("") + "</ul>" : "") + "</div>" +
+      (item.example ? "<div class=\"road-try\"><h3>Bir örnek soru</h3>" + App.board.example(item.example) + "</div>" : "") +
+      "<nav class=\"road-steps\" aria-label=\"Seviyeler arası\">" + step(road, no - 1, "back") + step(road, no + 1, "on") + "</nav></div>";
+  }
+
+  function picker(offers, chosen) {
+    const ui = App.ui;
+    return "<fieldset class=\"road-start\"><legend>Çocuğunuz satrançta nerede?</legend><div>" + offers.map((offer) => {
+      const level = App.data.groupLevels.find((item) => item.applyLevel === offer.applyLevel);
+      return "<label class=\"pick\"><input type=\"radio\" name=\"plan\" value=\"" + ui.esc(offer.id) + "\"" + (offer.id === chosen.id ? " checked" : "") + "><span>" + ui.esc(level.answer) + "</span></label>";
+    }).join("") + "</div><p data-road-answer aria-live=\"polite\" data-test=\"baslangic\"></p></fieldset>";
+  }
+
+  function jump(main) {
+    const target = main.querySelector(".is-start .road-stop");
+    const box = target.getBoundingClientRect();
+    window.scrollTo({ top: window.scrollY + box.top + box.height / 2 - window.innerHeight * (LINE - 0.04), behavior: App.router.calmMotion() ? "auto" : "smooth" });
+    return target;
+  }
+
+  function stand(main, offer) {
+    const ui = App.ui;
+    const level = App.data.groupLevels.find((item) => item.applyLevel === offer.applyLevel);
+    main.querySelector("[data-road-answer]").innerHTML = "<button type=\"button\" class=\"road-jump\">" + level.startChapter + ". seviyeden başlar" + DOWN + "</button> " +
+      "<a class=\"road-hours\" href=\"#dersler\" data-offer=\"" + ui.esc(offer.id) + "\">Ders saatlerini gör</a>";
+    main.querySelectorAll("[data-stop]").forEach((row) => {
+      const no = Number(row.dataset.stop);
+      row.classList.toggle("is-known", no < level.startChapter);
+      row.style.setProperty("--wait", no * 110 + "ms");
+      row.classList.toggle("is-start", no === level.startChapter);
+      row.querySelectorAll(".road-here").forEach((mark) => mark.remove());
+      const dot = row.querySelector(".road-dot");
+      if (no === level.startChapter) dot.insertAdjacentHTML("beforeend", "<span class=\"road-here\">Buradan başlar</span>");
+    });
+    main.querySelectorAll(".road-prize").forEach((row) => row.classList.toggle("is-known", Number(row.dataset.after) < level.startChapter));
+    main.querySelector(".road-jump").addEventListener("click", () => jump(main).focus({ preventScroll: true }));
+    const bar = main.querySelector(".page-bar .btn-primary");
+    if (bar) bar.setAttribute("data-offer", offer.id);
+    App.groupUi.bind(main.querySelector("[data-road-answer]"));
+  }
+
+  function walk(main) {
+    const road = main.querySelector(".road");
+    const rows = Array.from(road.querySelectorAll(".road-row"));
+    const walker = road.querySelector(".road-walker");
+    const calm = App.router.calmMotion();
+    let stood = null;
+    let waiting = false;
+
+    function reachedRow() {
+      const page = document.documentElement;
+      const left = page.scrollHeight - window.innerHeight - window.scrollY;
+      const line = Math.max(window.innerHeight * LINE, window.innerHeight - left);
+      const start = rows.findIndex((row) => row.classList.contains("is-start"));
+      const passed = calm ? 0 : rows.filter((row) => row.getBoundingClientRect().top + row.offsetHeight / 2 <= line).length - 1;
+      return Math.max(start, passed);
+    }
+
+    function place() {
+      waiting = false;
+      if (!road.isConnected) return;
+      const now = reachedRow();
+      if (!calm) rows.forEach((row, index) => row.classList.toggle("is-reached", index <= now));
+      const row = rows.slice(0, now + 1).reverse().find((one) => one.dataset.stop);
+      const dot = row.querySelector(".road-dot");
+      const box = dot.getBoundingClientRect();
+      const base = road.getBoundingClientRect();
+      walker.style.transform = "translate(" + Math.round(box.left + box.width / 2 - base.left) + "px, " + Math.round(box.top + box.height / 2 - dot.offsetHeight / 2 - base.top) + "px)";
+      if (stood && stood !== row && !calm) {
+        walker.classList.remove("is-hopping");
+        void walker.offsetWidth;
+        walker.classList.add("is-hopping");
+      }
+      stood = row;
+    }
+
+    function later() {
+      if (!road.isConnected) {
+        window.removeEventListener("scroll", later);
+        return;
+      }
+      if (waiting) return;
+      waiting = true;
+      requestAnimationFrame(place);
+    }
+
+    if (!calm) {
+      road.classList.add("is-walking");
+      window.addEventListener("scroll", later, { passive: true });
+    }
+    new ResizeObserver(later).observe(road);
+    place();
+    return place;
+  }
+
+  function render(main) {
+    const ui = App.ui;
+    const plan = App.data.curriculum;
+    const road = App.rules.curriculumRoad(plan, App.data.curriculumPlan);
+    const offers = App.groupUi.curriculum();
+    const offer = App.rules.planOffer(offers, App.store.session());
+    main.setAttribute("data-state", "mufredat");
+    main.innerHTML = "<header class=\"page-head mvp-head plan-head\">" + ui.sampleHead("<h1>Müfredat</h1>", plan.approved) + "</header>" +
+      picker(offers, offer) + "<p class=\"road-tip\">Konular için bir seviyeye dokunun. Başlama yerini tanışmada antrenörle netleştirirsiniz.</p>" + map(road) +
+      "<dialog class=\"coach-dialog\" aria-labelledby=\"road-dialog-name\" data-road-dialog data-test=\"durak-detay\"></dialog>" +
+      App.shell.contactBar("Ön başvuru yap", "#dersler", false, offer.id);
+    stand(main, offer);
+    const place = walk(main);
+    const start = main.querySelector(".road-start");
+    let tapped = false;
+    App.groupUi.bind(main.querySelector(".page-bar"));
+    start.addEventListener("pointerdown", () => { tapped = true; });
+    start.addEventListener("keydown", () => { tapped = false; });
+    start.addEventListener("change", (event) => {
+      App.store.setSession({ planOffer: event.target.value });
+      stand(main, offers.find((item) => item.id === event.target.value));
+      main.querySelector(".road").classList.add("is-chosen");
+      place();
+      if (tapped) jump(main);
+    });
+    const dialog = main.querySelector("[data-road-dialog]");
+    App.sheet.bind(dialog, main.querySelectorAll("[data-open]"), (button) => detail(road, Number(button.dataset.open)));
+    dialog.addEventListener("click", (event) => {
+      const go = event.target.closest("[data-go]");
+      if (!go) return;
+      dialog.innerHTML = detail(road, Number(go.dataset.go));
+      dialog.querySelector(".road-sheet").classList.add("is-turned");
+      dialog.querySelector("h2").focus({ preventScroll: true });
+    });
+  }
+
+  return { render };
+})();
+
+;
+globalThis.App = globalThis.App || {};
+
 globalThis.App.router.register({
   name: "mufredat",
   role: "genel",
@@ -8986,7 +9342,6 @@ globalThis.App.router.register({
     const App = globalThis.App;
     const ui = App.ui;
     const plan = App.data.curriculum;
-    const ART = { hic: "img/seviye/hic.webp", taslar: "img/seviye/taslar.webp", oyun: "img/seviye/oyun.webp" };
     const stages = "<ol class=\"plan-stages\" data-test=\"mufredat-basamak\">" + plan.stages.map((stage, index) =>
       "<li><span class=\"plan-stage-no\">" + (index + 1) + ". basamak</span><h2>" + ui.esc(stage.title) + "</h2><p>" + ui.esc(stage.learns) + "</p><p class=\"plan-out\"><span>Hedef</span><strong>" + ui.esc(stage.goal) + "</strong></p></li>").join("") + "</ol>" +
       "<ul class=\"plan-notes\" data-test=\"mufredat-notlar\">" + plan.notes.map((note) => "<li>" + ui.esc(note) + "</li>").join("") + "</ul>";
@@ -8997,39 +9352,194 @@ globalThis.App.router.register({
       App.planUi.render(main, top);
       return;
     }
-    const levels = App.groupUi.curriculum().map((offer) => {
-      const level = App.data.groupLevels.find((item) => item.applyLevel === offer.applyLevel);
-      const chapters = App.rules.levelChapters(plan, level).map((chapter) =>
-        "<li><strong>" + ui.esc(chapter.title) + "</strong><span>" + ui.esc(chapter.goal) + "</span></li>").join("");
-      return "<li class=\"plan-card\" data-test=\"mufredat-seviye\"><img class=\"plan-art\" src=\"" + ART[level.applyLevel] + "\" alt=\"\" width=\"480\" height=\"480\" loading=\"lazy\"><h3>" + ui.esc(offer.name) + "</h3>" +
-        "<p class=\"level-who\">" + ui.esc(level.who) + "</p><p class=\"plan-start\" data-test=\"mufredat-baslangic\">" + level.startChapter + ". bölümden başlar</p>" +
-        "<p class=\"plan-out\" data-test=\"mufredat-cikti\"><span>İlk " + plan.shownPerLevel + " bölümün hedefi</span><strong>" + ui.esc(level.outcome) + "</strong></p>" +
-        "<details class=\"plan-more\"><summary>Konuları gör</summary><ol class=\"plan-chapters\">" + chapters + "</ol></details>" +
-        ui.button("Saatleri gör", { href: "#dersler", kind: "ghost", "data-offer": offer.id, "aria-label": "Saatleri gör: " + offer.name }) + "</li>";
-    }).join("");
-    main.setAttribute("data-state", "mufredat");
-    main.innerHTML = "<header class=\"page-head mvp-head plan-head\">" + ui.sampleHead("<h1>Müfredat</h1>", plan.approved) + "<p class=\"lead\">Her çocuk kendi seviyesinden başlar.</p></header>" +
-      top +
-      "<h2 class=\"plan-title\">Çocuğunuz nereden başlar?</h2><p class=\"plan-lead\">Üç başlama noktası var. Hepsi aynı müfredatta ilerler.</p><ul class=\"plan-levels\">" + levels + "</ul>" +
-      "<p class=\"plan-pace\">Süre çocuğa göre değişir.</p>" +
-      "<p class=\"mvp-quiet\" data-test=\"mufredat-not\">Müfredat " + plan.total + " bölümdür. Burada her seviyenin ilk " + plan.shownPerLevel + " bölümü var.</p>" +
-      App.shell.contactBar("Ön başvuru yap", "#dersler");
-    App.groupUi.bind(main);
+    App.roadUi.render(main);
   },
 });
 
 ;
 globalThis.App = globalThis.App || {};
 
-(function () {
+globalThis.App.homeParts = (function () {
   const App = globalThis.App;
+  const IDLE_MS = 6000;
+  const NUDGE_LIMIT = 2;
+  const STEP_MS = 2600;
+  const calm = globalThis.matchMedia ? globalThis.matchMedia("(prefers-reduced-motion: reduce)") : { matches: true };
+
+  const SHAPES = {
+    kalkan: "<path d=\"M60 7 105 21v41c0 27-20 43-45 52C35 105 15 89 15 62V21z\"/><path class=\"honor-line\" d=\"M60 17 96 28v34c0 21-15 33-36 41-21-8-36-20-36-41V28z\"/>",
+    altigen: "<path d=\"M60 6 107 33v54L60 114 13 87V33z\"/><path class=\"honor-line\" d=\"M60 17 97 39v42l-37 22-37-22V39z\"/>",
+    madalya: "<path class=\"honor-ribbon\" d=\"M34 74 22 114l19-7 11 10 8-28 8 28 11-10 19 7-12-40z\"/><circle cx=\"60\" cy=\"52\" r=\"46\"/><circle class=\"honor-line\" cx=\"60\" cy=\"52\" r=\"37\"/>",
+    yildiz: "<path d=\"m60 5 14 12 18-4 7 17 18 7-4 18 10 14-14 13 1 18-18 5-9 16-18-5-17 7-13-13-19-1-2-18-13-13 9-16-4-18 17-8 6-18 19 3z\"/><circle class=\"honor-line\" cx=\"60\" cy=\"61\" r=\"37\"/>",
+  };
+
+  const TRUST_ICONS = {
+    tesis: "<path d=\"M3 21h18M5 21V9l7-5 7 5v12M9.5 21v-6h5v6M9.5 11h5\"/>",
+    belge: "<path d=\"M6 3h12v11H6zM9 7h6M9 10h4\"/><circle cx=\"12\" cy=\"16.5\" r=\"2.7\"/><path d=\"m10.4 18.8-.9 3.2 2.5-1.3 2.5 1.3-.9-3.2\"/>",
+    milli: "<path d=\"m12 3 2.6 5.6 6.1.7-4.5 4.2 1.2 6.1L12 16.5l-5.4 3.1 1.2-6.1-4.5-4.2 6.1-.7z\"/>",
+    lig: "<path d=\"M7 4h10v6a5 5 0 0 1-10 0zM7 6H3.5c0 3 1.3 5 3.8 5.3M17 6h3.5c0 3-1.3 5-3.8 5.3M12 15v4M8 20.5h8\"/>",
+    tac: "<path d=\"M4 18 2.8 7.5 8 11l4-7 4 7 5.2-3.5L20 18zM4.5 21h15\"/>",
+  };
+
+  const HAND = "<svg class=\"how-hand\" viewBox=\"0 0 40 48\"><path d=\"M14 24V8a4 4 0 0 1 8 0v13l10 3c4 1 5 4 4 8l-2 8c-1 4-4 6-8 6h-5c-4 0-6-1-8-4L4 31c-2-3 2-6 5-4z\"/></svg>";
+
+  const SCENES = [
+    "<svg viewBox=\"0 0 120 120\"><rect class=\"how-phone\" x=\"32\" y=\"10\" width=\"56\" height=\"100\" rx=\"10\"/><rect class=\"how-line\" x=\"41\" y=\"25\" width=\"38\" height=\"9\" rx=\"3\"/><rect class=\"how-line\" x=\"41\" y=\"40\" width=\"38\" height=\"9\" rx=\"3\"/><rect class=\"how-line\" x=\"41\" y=\"55\" width=\"24\" height=\"9\" rx=\"3\"/><rect class=\"how-send\" x=\"41\" y=\"76\" width=\"38\" height=\"16\" rx=\"5\"/></svg>" + HAND,
+    "<img src=\"img/ders/antrenor-sevinc.webp\" alt=\"\" width=\"240\" height=\"240\" loading=\"lazy\"><b class=\"how-cloud\">Merhaba!</b>",
+    "<svg class=\"how-board\" viewBox=\"0 0 80 80\"><path class=\"how-dark\" d=\"M0 0h20v20H0zM40 0h20v20H40zM20 20h20v20H20zM60 20h20v20H60zM0 40h20v20H0zM40 40h20v20H40zM20 60h20v20H20zM60 60h20v20H60z\"/><use class=\"how-piece\" href=\"#sym-rook\" x=\"0\" y=\"1\" width=\"20\" height=\"20\"/></svg><img src=\"img/ders/gozluklu-sevinc.webp\" alt=\"\" width=\"240\" height=\"240\" loading=\"lazy\">",
+  ];
+
+  const WEEK_ART = [
+    "<svg viewBox=\"0 0 40 40\"><rect class=\"week-edge\" x=\"2\" y=\"2\" width=\"36\" height=\"36\" rx=\"5\"/><path class=\"week-dark\" d=\"M6 6h7v7H6zM20 6h7v7h-7zM13 13h7v7h-7zM27 13h7v7h-7zM6 20h7v7H6zM20 20h7v7h-7zM13 27h7v7h-7zM27 27h7v7h-7z\"/></svg>",
+  ].concat(["piyon", "kale", "fil"].map((name) => "<img src=\"img/hafta/" + name + ".webp\" alt=\"\" loading=\"lazy\">"));
+
+  const icon = (path) => "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\">" + path + "</svg>";
+
+  function club() {
+    const ui = App.ui;
+    const data = App.data.club;
+    const proof = App.rules.proof(data, App.rules.draftsOn(globalThis.location));
+    const badges = data.counters.filter((item) => item.approved).map((item) =>
+      "<li class=\"honor is-" + item.badge + "\"><span class=\"honor-art\"><svg viewBox=\"0 0 120 120\" aria-hidden=\"true\" focusable=\"false\">" + SHAPES[item.badge] + "<use class=\"honor-piece\" href=\"#sym-" + item.piece + "\" x=\"47\" y=\"19\" width=\"26\" height=\"26\"/></svg>" +
+      "<strong>" + ui.esc(item.value) + "</strong></span> <span class=\"honor-label\">" + ui.esc(item.label) + "</span></li>").join("");
+    const lines = App.rules.trustLines(data).map((line, index) => "<li>" + icon(TRUST_ICONS[data.trustIcons[index]]) + "<span>" + ui.esc(line) + "</span></li>").join("");
+    return "<section class=\"card home-club\" data-test=\"kulup\"><h2>" + ui.esc(data.headline) + "</h2><ul class=\"honors\" data-test=\"kulup-sayilari\">" + badges + "</ul>" +
+      "<ul class=\"trust-list\" data-test=\"guven\">" + lines + "</ul>" +
+      (proof.wins.length ? "<ul class=\"mvp-ticks\" data-test=\"basarilar\">" + proof.wins.map((line) => "<li>" + ui.esc(line) + "</li>").join("") + "</ul>" : "") +
+      proof.quotes.map((item) => "<blockquote class=\"club-quote\" data-test=\"veli-sozu\"><p>" + ui.esc(item.text) + "</p><footer>" + ui.esc(item.by) + "</footer></blockquote>").join("") + (proof.any && data.proofDraft ? "<p>" + ui.draftTag("Taslak, Fatih Hoca onaylayacak") + "</p>" : "") + "</section>";
+  }
+
+  function steps() {
+    const ui = App.ui;
+    const items = App.data.home.how;
+    return "<section class=\"card home-how\"><h2>Nasıl işler?</h2><div data-how><ol class=\"how-track\" data-test=\"nasil-isler\">" +
+      items.map((item, index) => "<li><button type=\"button\" class=\"how-step\" data-step=\"" + index + "\" aria-pressed=\"" + (index === 0) + "\"><span class=\"how-scene\" aria-hidden=\"true\">" + SCENES[index] + "</span>" +
+        "<span class=\"how-name\"><b>" + (index + 1) + "</b><strong>" + ui.esc(item.title) + "</strong></span><small>" + ui.esc(item.short) + "</small></button></li>").join("") + "</ol>" +
+      "<div class=\"how-bubble\" data-at=\"0\" data-test=\"adim-notu\">" + items.map((item, index) => "<p" + (index === 0 ? " class=\"is-on\"" : "") + ">" + ui.esc(item.text) + "</p>").join("") + "</div></div></section>";
+  }
 
   function month(group) {
     const ui = App.ui;
-    return "<section class=\"card\" data-test=\"ilk-ay\">" + ui.sampleHead("<h2>Yeni başlayan ilk ayda ne öğrenir?</h2>", App.data.curriculum.approved) + "<ol class=\"mvp-weeks\">" +
-      group.firstMonth.map((topic, index) => "<li><span>" + (index + 1) + ". hafta</span><strong>" + ui.esc(topic) + "</strong></li>").join("") + "</ol>" +
-      "<p class=\"mvp-goal\">" + ui.esc(group.firstMonthGoal) + "</p><p><a class=\"mvp-more\" href=\"#mufredat\">Müfredatın tamamını gör</a></p></section>";
+    return "<section class=\"card home-month\" data-test=\"ilk-ay\">" + (App.data.home.monthApproved ? "" : "<p class=\"month-sticker\" data-test=\"hoca-onayi\">Hoca onayı bekleniyor</p>") +
+      "<h2>Yeni başlayan ilk ayda ne öğrenir?</h2><ol class=\"month-weeks\">" +
+      group.firstMonth.map((topic, index) => "<li><i aria-hidden=\"true\">" + WEEK_ART[index] + "</i><div><span>" + (index + 1) + ". hafta</span><strong>" + ui.esc(topic) + "</strong></div></li>").join("") + "</ol>" +
+      "<p class=\"month-goal\">" + icon(TRUST_ICONS.lig) + "<span>" + ui.esc(group.firstMonthGoal) + "</span></p><p><a class=\"mvp-more\" href=\"#mufredat\">Müfredatın tamamını gör</a></p></section>";
   }
+
+  function whenSeen(node, run) {
+    const seen = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      seen.disconnect();
+      run();
+    }, { threshold: 0.6 });
+    seen.observe(node);
+  }
+
+  function bindSteps(main) {
+    const box = main.querySelector("[data-how]");
+    const buttons = Array.from(box.querySelectorAll("[data-step]"));
+    const bubble = box.querySelector(".how-bubble");
+    let timer = null;
+    const go = (index) => {
+      buttons.forEach((button, at) => {
+        button.setAttribute("aria-pressed", String(at === index));
+        button.parentElement.classList.toggle("is-past", at < index);
+      });
+      Array.from(bubble.children).forEach((line, at) => line.classList.toggle("is-on", at === index));
+      bubble.dataset.at = String(index);
+    };
+    const run = (index) => {
+      go(index);
+      if (index < buttons.length - 1) timer = setTimeout(() => run(index + 1), STEP_MS);
+    };
+    buttons.forEach((button, index) => button.addEventListener("click", () => {
+      clearTimeout(timer);
+      timer = -1;
+      go(index);
+    }));
+    if (!calm.matches) whenSeen(box, () => {
+      if (timer === null) run(0);
+    });
+  }
+
+  function bindBadges(main) {
+    if (calm.matches) return;
+    const list = main.querySelector(".honors");
+    list.classList.add("is-waiting");
+    whenSeen(list, () => list.classList.replace("is-waiting", "is-won"));
+  }
+
+  function bindNudge(main) {
+    const prices = main.querySelector("[data-test=ders-turleri]");
+    const moves = ["scroll", "pointermove", "pointerdown", "keydown", "touchstart", "wheel"];
+    let priced = false;
+    let shown = 0;
+    let timer = null;
+    let tip = null;
+    const target = () => Array.from(document.querySelectorAll("[data-test=ust-basvuru], .page-bar .btn-primary")).find((item) => item.offsetParent !== null || item.getClientRects().length > 0);
+    const hide = () => {
+      if (tip) tip.remove();
+      tip = null;
+      document.querySelectorAll(".is-nudged").forEach((item) => item.classList.remove("is-nudged"));
+    };
+    const show = () => {
+      const button = target();
+      if (!button || !main.contains(prices) || document.hidden || document.querySelector("dialog[open]")) return;
+      const box = button.getBoundingClientRect();
+      const under = box.top < innerHeight / 2;
+      shown += 1;
+      tip = document.createElement("a");
+      tip.className = "nudge" + (under ? " is-under" : "");
+      tip.href = "#dersler";
+      tip.setAttribute("data-test", "karar-oku");
+      tip.innerHTML = "<strong>Kararsız mısınız?</strong><span>10 dakika ücretsiz tanışın</span><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 3v16M5 12l7 7 7-7\"/></svg>";
+      tip.style.right = Math.max(12, document.documentElement.clientWidth - box.right) + "px";
+      if (under) tip.style.top = box.bottom + 8 + "px";
+      else tip.style.bottom = innerHeight - box.top + 8 + "px";
+      main.append(tip);
+      button.classList.add("is-nudged");
+    };
+    const stop = () => {
+      clearTimeout(timer);
+      hide();
+      moves.forEach((name) => removeEventListener(name, wait));
+      removeEventListener("hashchange", stop);
+    };
+    const wait = () => {
+      if (!main.contains(prices)) {
+        stop();
+        return;
+      }
+      if (tip) hide();
+      clearTimeout(timer);
+      if (priced && shown < NUDGE_LIMIT) timer = setTimeout(show, IDLE_MS);
+    };
+    if ((App.store.session().applications || []).length || App.store.session().application) return;
+    moves.forEach((name) => addEventListener(name, wait, { passive: true }));
+    addEventListener("hashchange", stop);
+    const seen = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      seen.disconnect();
+      priced = true;
+      wait();
+    });
+    seen.observe(prices.querySelector(".format-price"));
+  }
+
+  function bind(main) {
+    bindBadges(main);
+    bindSteps(main);
+    bindNudge(main);
+  }
+
+  return { club, steps, month, bind };
+})();
+
+;
+globalThis.App = globalThis.App || {};
+
+(function () {
+  const App = globalThis.App;
 
   const messages = {
     cocuk: "Çocuğunuzun adını yazın.",
@@ -9090,24 +9600,14 @@ globalThis.App = globalThis.App || {};
       const count = solo ? 4 : group.lessonsPerMonth;
       const single = solo ? App.prices.money(App.prices.single("birebir")) : ui.money(App.rules.monthlyLessonKurus(group));
       const total = solo ? App.prices.money(App.prices.total("birebir", count)) : ui.money(group.monthlyKurus);
-      return "<li class=\"format-card" + (solo ? " is-solo" : "") + "\" data-test=\"ders-turu\"><p class=\"format-who\">" + ui.esc(item.who) + "</p><h3>" + ui.esc(item.name) + "</h3><p class=\"format-say\">" + ui.esc(item.say) + "</p>" +
+      return "<li class=\"format-card" + (solo ? " is-solo" : "") + "\" data-test=\"ders-turu\">" + App.classScene.draw(item.id) + "<h3>" + ui.esc(item.name) + "</h3><p class=\"format-who\">" + ui.esc(item.who) + "</p><p class=\"format-say\">" + ui.esc(item.say) + "</p>" +
         "<ul>" + item.points.map((point) => "<li>" + ui.esc(point) + "</li>").join("") + "</ul>" +
         "<p class=\"format-price\"><span>Ders başına</span> <strong>" + single + "</strong>" + (solo ? " " + ui.sampleStamp(App.data.packages.privatePriceApproved) : "") + "</p>" +
         "<div class=\"format-sum\"><p class=\"format-total\">" + (solo ? "" : "Ayda ") + count + " ders, toplam <strong>" + total + "</strong></p>" + (solo ? "" : groupNotes) + "</div>" +
-        (solo ? ui.button("Bire bir için başvur", { href: "#basvuru", kind: "solo", "data-test": "birebir" }) : ui.button("Saatleri gör", { href: "#dersler", "data-test": "saatler" })) + (solo ? "<img class=\"format-art\" src=\"" + ui.esc(App.data.home.art) + "\" alt=\"\" width=\"337\" height=\"400\" loading=\"lazy\">" : "") + "</li>";
+        (solo ? ui.button("Bire bir için başvur", { href: "#basvuru", kind: "solo", "data-test": "birebir" }) : ui.button("Saatleri gör", { href: "#dersler", "data-test": "saatler" })) + "</li>";
     }).join("");
     return "<section class=\"home-formats\" data-test=\"ders-turleri\"><h2>Grup dersi mi, bire bir mi?</h2><ul class=\"format-cards\">" + cards + "</ul>" +
-      "<div class=\"format-notes\" data-test=\"kart-notu\"><p>İkisi de canlı. Her dersten sonra size kısa bir not gelir.</p><p><strong>Kararsız mısınız?</strong> 10 dakikalık ücretsiz tanışmada antrenöre sorun.</p></div></section>";
-  }
-
-  function trust() {
-    const ui = App.ui;
-    const proof = App.rules.proof(App.data.club, App.rules.draftsOn(globalThis.location));
-    return "<section class=\"card home-club\" data-test=\"kulup\"><h2>Kulüp</h2><ul class=\"club-numbers\" data-test=\"kulup-sayilari\">" +
-      App.data.club.counters.filter((item) => item.approved).map((item) => "<li><strong>" + ui.esc(item.value) + "</strong> <span>" + ui.esc(item.label) + "</span></li>").join("") + "</ul>" +
-      "<ul class=\"mvp-ticks\" data-test=\"guven\">" + App.rules.trustLines(App.data.club).map((line) => "<li>" + ui.esc(line) + "</li>").join("") + "</ul>" +
-      (proof.wins.length ? "<ul class=\"mvp-ticks\" data-test=\"basarilar\">" + proof.wins.map((line) => "<li>" + ui.esc(line) + "</li>").join("") + "</ul>" : "") +
-      proof.quotes.map((item) => "<blockquote class=\"club-quote\" data-test=\"veli-sozu\"><p>" + ui.esc(item.text) + "</p><footer>" + ui.esc(item.by) + "</footer></blockquote>").join("") + (proof.any && App.data.club.proofDraft ? "<p>" + ui.draftTag("Taslak, Fatih Hoca onaylayacak") + "</p>" : "") + "</section>";
+      "</section>";
   }
 
   function video() {
@@ -9126,12 +9626,6 @@ globalThis.App = globalThis.App || {};
       "<div class=\"faq-ask\" data-test=\"soru-sor\"><p>Sorunuz mu var?</p><a class=\"btn btn-ghost\" href=\"" + App.data.club.contact.whatsappHref + "\" target=\"_blank\" rel=\"noopener\">WhatsApp'tan yazın</a></div></section>";
   }
 
-  function steps(group) {
-    const items = App.data.home.how;
-    return "<section class=\"card\"><h2>Nasıl işler?</h2><ol class=\"mvp-steps\" data-test=\"nasil-isler\">" +
-      items.map(([title, text]) => "<li><strong>" + title + "</strong><span>" + text + "</span></li>").join("") + "</ol></section>";
-  }
-
   App.router.register({
     name: "ana",
     role: "genel",
@@ -9141,12 +9635,14 @@ globalThis.App = globalThis.App || {};
       const group = App.data.firstGroup;
       main.setAttribute("data-state", "ana");
       main.innerHTML = first() +
-        formats(group) + trust() +
-        "<div class=\"mvp-grid\">" + steps(group) + month(group) + "</div>" + video() + faq() + App.shell.contactBar("Ön başvuru yap", "#dersler");
+        formats(group) + App.homeParts.club() +
+        "<div class=\"mvp-grid\">" + App.homeParts.steps() + App.homeParts.month(group) + "</div>" + video() + faq() + App.shell.contactBar("Ön başvuru yap", "#dersler");
       main.querySelector("[data-test=birebir]").addEventListener("click", () => {
         App.store.setSession({ applyFormat: "birebir" });
       });
       App.groupUi.bind(main);
+      App.classScene.bind(main);
+      App.homeParts.bind(main);
     },
   });
 
@@ -9310,7 +9806,7 @@ globalThis.App = globalThis.App || {};
         button.textContent = "Gönderiliyor";
         App.records.sendApplication(result.application).then((sent) => {
           const left = !main.contains(button);
-          if (sent.ok) App.store.setSession(Object.assign({ application: result.application, levelProfile: null }, left ? {} : { applyFormat: null, applyDraft: null, applyChoice: null }));
+          if (sent.ok) App.store.setSession(Object.assign({ application: result.application, applications: App.rules.keptApplications(App.store.session(), result.application), levelProfile: null }, left ? {} : { applyFormat: null, applyDraft: null, applyChoice: null }));
           if (sent.ok && sameForm(values)) App.store.setSession({ applyForm: null });
           if (left) return;
           if (sent.ok) {
@@ -9338,23 +9834,42 @@ globalThis.App = globalThis.App || {};
     return application.format === "birebir" ? "Gün ve saat belirlenir, ödersiniz" : "Ödeme bağlantısı gelir, ödersiniz";
   }
 
-  function showApplication(main, application, title) {
+  function applicationCard(application) {
     const ui = App.ui;
     const start = App.data.home.startShown && application.format === "grup" ? App.rules.firstStart(App.groupUi.curriculum()) : null;
-    const c = App.data.club.contact;
-    main.setAttribute("data-state", "basvuru:alindi");
-    main.innerHTML = "<div class=\"mvp-done\" data-test=\"basvuru-alindi\">" +
-      "<h1>" + title + "</h1>" +
-      "<section class=\"apply-card\" aria-label=\"Başvurunuz\"><p class=\"apply-card-head\"><strong data-test=\"cocuk\">" + ui.esc(application.childName || "Çocuğunuz") + "</strong></p>" +
+    return "<section class=\"apply-card\" aria-label=\"" + ui.esc(application.childName || "Çocuğunuz") + "\"><p class=\"apply-card-head\"><strong data-test=\"cocuk\">" + ui.esc(application.childName || "Çocuğunuz") + "</strong></p>" +
       "<p data-test=\"ozet\">" + ui.esc(summary(application)) + "</p>" +
       "<ol class=\"apply-next\"><li class=\"is-done\">Başvuru alındı</li><li>Antrenör arar<small>1 iş günü içinde</small><small>10 dakika, ücretsiz</small></li>" +
       "<li>" + payStep(application) + "</li><li>İlk ders" + (start ? "<small>" + ui.esc(ui.dayMonth(start)) + "</small>" : "") + "</li></ol>" +
-      "<p class=\"mvp-quiet\" data-test=\"odeme-yok\">Şimdi ödeme yok.</p></section>" +
-      "<div class=\"actions actions-center\">" + ui.button("WhatsApp'tan yazın", { href: c.whatsappHref, target: "_blank", rel: "noopener" }) +
-      ui.button("Kardeşi için de başvur", { href: "#dersler", kind: "ghost", "data-test": "kardes" }) + "</div></div>";
+      "<p class=\"mvp-quiet\" data-test=\"odeme-yok\">Şimdi ödeme yok.</p></section>";
+  }
+
+  function nextActions(main, application) {
+    const ui = App.ui;
+    main.querySelector("[data-next]").innerHTML = ui.button("WhatsApp'tan yazın", { href: App.data.club.contact.whatsappHref, target: "_blank", rel: "noopener" }) +
+      ui.button("Kardeşi için de başvur", { href: "#dersler", kind: "ghost", "data-test": "kardes" });
     main.querySelector("[data-test=kardes]").addEventListener("click", () => {
       App.store.setSession({ applyForm: App.rules.siblingForm(application), applyFormat: null, applyDraft: null, applyChoice: null });
     });
+  }
+
+  function showSent(main, application) {
+    main.setAttribute("data-state", "basvuru:alindi");
+    main.innerHTML = "<div class=\"mvp-done\" data-test=\"basvuru-alindi\"><h1>Başvurunuz alındı</h1>" + applicationCard(application) +
+      "<p class=\"profile-ready\" data-test=\"profil-hazir\">Profiliniz de açıldı. <a href=\"#profil\">Profilime git</a></p><div class=\"actions actions-center\" data-next></div></div>";
+    nextActions(main, application);
+  }
+
+  function showProfile(main, applications) {
+    const ui = App.ui;
+    const last = applications[0];
+    const rows = [["Ad soyad", last.name], ["Telefon", last.phone], ["E-posta", last.email]].filter((row) => row[1]);
+    main.setAttribute("data-state", "profil:basvuru");
+    main.innerHTML = "<div class=\"mvp-done profile\" data-test=\"profil\"><h1>Merhaba" + (last.name ? " " + ui.esc(last.name.trim().split(/\s+/)[0]) : "") + "</h1>" +
+      "<h2>" + (applications.length > 1 ? "Çocuklarınız" : "Çocuğunuz") + "</h2>" + applications.map(applicationCard).join("") +
+      "<h2>Bilgileriniz</h2><dl class=\"profile-rows\" data-test=\"profil-bilgi\">" + rows.map((row) => "<div><dt>" + row[0] + "</dt><dd>" + ui.esc(row[1]) + "</dd></div>").join("") + "</dl>" +
+      "<p class=\"mvp-quiet\">Profiliniz başvurunuzla açıldı. Şimdilik yalnız bu cihazda görünür.</p><div class=\"actions actions-center\" data-next></div></div>";
+    nextActions(main, last);
   }
 
   App.router.register({
@@ -9363,7 +9878,7 @@ globalThis.App = globalThis.App || {};
     title: "Başvurunuz alındı",
     render(main) {
       const application = App.store.session().application;
-      if (application) showApplication(main, application, "Başvurunuz alındı");
+      if (application) showSent(main, application);
       else globalThis.location.replace("#profil");
     },
   });
@@ -9378,9 +9893,9 @@ globalThis.App = globalThis.App || {};
         App.account.show(main);
         return;
       }
-      const application = App.store.session().application;
-      if (application) {
-        showApplication(main, application, "Başvurunuz");
+      const applications = App.rules.keptApplications(App.store.session());
+      if (applications.length) {
+        showProfile(main, applications);
         return;
       }
       main.setAttribute("data-state", "profil:bos");
@@ -9440,6 +9955,8 @@ globalThis.App.panel = (function () {
     sure: "Kodun süresi doldu. Yeni kod isteyin.",
     "cok-deneme": "Çok fazla deneme oldu. Yeni kod isteyin.",
     oturum: "Oturum bitti. Yeniden girin.",
+    eposta: "Bu e-posta başka birinde kayıtlı. Başka bir adres yazın.",
+    grup: "Bu grubun başka antrenörü var.",
     yetki: "Bu iş için yetkiniz yok.",
     bilgi: "Kaydedilemedi. Bilgileri kontrol edin.",
     kayit: "Şu an kaydedilemedi. Biraz sonra yeniden deneyin.",
@@ -9474,40 +9991,57 @@ globalThis.App.panel = (function () {
       ? "<p class=\"panel-wait\" data-test=\"link-bekliyor\">Antrenör linki henüz eklemedi.</p>" + contactLink()
       : "<p class=\"panel-wait\" data-test=\"link-bekliyor\">Link dersten bir gün önce burada açılır.</p>";
     return "<section class=\"panel-card panel-next\" data-test=\"siradaki\"><h2>Sıradaki ders</h2>" + when(next) +
-      (next.topic ? "<p class=\"panel-topic\">" + icon("kitap") + esc(next.topic) + "</p>" : "") +
+      (next.topic ? "<p class=\"panel-topic\">" + icon("kitap") + "Konu: " + esc(next.topic) + "</p>" : "") +
       (child.coach ? "<p class=\"panel-topic\">" + icon("kisi") + esc(child.coach) + "</p>" : "") +
       (link ? joinLink("Derse katıl", link) : wait) +
       "<a class=\"btn btn-ghost\" href=\"" + esc(CALENDAR + stamp(next.startsAt) + "/" + stamp(next.endsAt)) + "\" target=\"_blank\" rel=\"noopener\">" + icon("takvim") + "Takvime ekle</a>" +
-      (child.line ? "<p class=\"panel-line\" data-test=\"kalan\">" + esc(child.line) + "</p>" : "") + "</section>";
+      "</section>";
   }
 
-  function lessonTitle(lesson) {
-    return esc([shortDay(lesson.startsAt), lesson.topic].filter(Boolean).join(" · "));
+  function head(title, who) {
+    return "<header class=\"panel-head\"><div><h1>" + esc(title) + "</h1>" + (who ? "<p>" + esc(who) + "</p>" : "") + "</div><button type=\"button\" class=\"link\" data-exit>Çıkış</button></header>";
   }
 
-  function pastArticle(lesson) {
-    return "<article class=\"panel-past\"><h3>" + lessonTitle(lesson) + (lesson.attended ? "" : " <span class=\"panel-chip\">Katılmadı</span>") + "</h3>" +
-      (lesson.learned ? "<p>" + icon("kitap") + "<span><b>" + (lesson.attended ? "Ne öğrendi" : "Derste ne işlendi") + "</b>" + esc(lesson.learned) + "</span></p>" : "") +
-      (lesson.home ? "<p>" + icon("ev") + "<span><b>Evde denesin</b>" + esc(lesson.home) + "</span></p>" : "") + "</article>";
+  function bindExit(box, door) {
+    box.querySelector("[data-exit]").addEventListener("click", () => door.exit());
   }
 
-  function newsAndPast(child, now) {
-    const past = child.past.slice().sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt));
-    const fresh = past[0] && (past[0].learned || past[0].home) && now.getTime() - Date.parse(past[0].startsAt) <= 2 * DAY_MS ? past.shift() : null;
-    return {
-      news: fresh ? "<section class=\"panel-card panel-news\" data-test=\"yeni-not\"><h2>Son dersten not</h2>" + pastArticle(fresh) + "</section>" : "",
-      older: past.length ? "<section class=\"panel-card\" data-test=\"gecmis\"><h2>Geçmiş dersler</h2>" + past.map(pastArticle).join("") + "</section>" : "",
-    };
+  function row(title, detail, badge, body, attrs) {
+    return "<details class=\"panel-row\" " + (attrs || "") + "><summary><span><strong>" + esc(title) + "</strong><small>" + esc(detail) + "</small></span>" + (badge || "") + "</summary><div class=\"panel-row-body\">" + body + "</div></details>";
+  }
+
+  const good = (text) => "<b class=\"panel-badge is-good\">" + text + "</b>";
+  const warn = (text) => "<b class=\"panel-badge is-warn\">" + text + "</b>";
+  const dayHour = (iso) => shortDay(iso) + " " + hourText(iso);
+  const byTime = (a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt);
+
+  function noteLines(lesson, labels) {
+    return (lesson.learned ? "<p class=\"panel-note\">" + icon("kitap") + "<span><b>" + labels[0] + "</b>" + esc(lesson.learned) + "</span></p>" : "") +
+      (lesson.home ? "<p class=\"panel-note\">" + icon("ev") + "<span><b>" + labels[1] + "</b>" + esc(lesson.home) + "</span></p>" : "");
+  }
+
+  function lessonRows(child) {
+    const past = child.past.slice().sort(byTime);
+    const last = past.map((lesson) => Boolean(lesson.learned || lesson.home)).lastIndexOf(true);
+    return past.map((lesson, index) => {
+      const badge = lesson.attended ? good("Alındı ✓") : warn("Katılmadı");
+      const notes = noteLines(lesson, [lesson.attended ? "Ne öğrendi" : "Derste ne işlendi", "Evde denesin"]);
+      const title = lesson.topic || "Ders";
+      return notes ? row(title, dayHour(lesson.startsAt), badge, notes, "data-test=\"alinan-ders\"" + (index === last ? " open" : ""))
+        : "<div class=\"panel-row is-plain\"><span><strong>" + esc(title) + "</strong><small>" + esc(dayHour(lesson.startsAt)) + "</small></span>" + badge + "</div>";
+    }).join("") + child.upcoming.slice().sort(byTime).map((lesson) => "<div class=\"panel-row is-plain is-later\" data-test=\"gelecek-ders\"><span><strong>" + esc(lesson.topic || "Ders") + "</strong><small>" + esc(dayHour(lesson.startsAt)) + "</small></span></div>").join("");
   }
 
   function childBlock(child, now) {
     if (child.status !== "Aktif") return applicationCard(child);
-    const { news, older } = newsAndPast(child, now);
-    return "<p class=\"panel-who\">" + esc([child.name, child.group].filter(Boolean).join(" · ")) + "</p>" + news + nextCard(child, now) + older;
+    const left = Math.max(0, child.total - child.taken);
+    return "<p class=\"panel-who\"><strong>Öğrenci: " + esc(child.name) + "</strong>" + (child.group ? "<br>Grup: " + esc(child.group) : "") + "</p>" + nextCard(child, now) +
+      "<section class=\"panel-card\" data-test=\"sayac\"><h2>Bütün dersler" + (child.paid ? " " + good("Ödendi ✓") : "") + "</h2><p class=\"panel-count\"><strong>" + child.taken + "</strong> ders alındı, <strong>" + left + "</strong> ders kaldı</p>" + lessonRows(child) + "</section>";
   }
 
-  function parent(box, data, now) {
-    box.innerHTML = "<div class=\"panel\" data-test=\"veli-ekrani\">" + data.children.map((child) => childBlock(child, now)).join("") + "</div>";
+  function parent(box, data, now, door) {
+    box.innerHTML = "<div class=\"panel\" data-test=\"veli-ekrani\">" + head("Derslerim", data.name) + data.children.map((child) => childBlock(child, now)).join("") + "</div>";
+    bindExit(box, door);
   }
 
   function roster(lesson) {
@@ -9516,54 +10050,51 @@ globalThis.App.panel = (function () {
   }
 
   function recordForm(lesson) {
-    return "<form class=\"panel-card\" data-record=\"" + esc(lesson.id) + "\" data-test=\"ders-sonu\"><h2>Ders nasıl geçti?</h2><p class=\"panel-line\">" + lessonTitle(lesson) + "</p>" +
-      "<fieldset class=\"panel-absent\"><legend>Gelmeyene dokunun</legend>" + lesson.children.map((child) =>
+    return "<form class=\"panel-card\" data-record=\"" + esc(lesson.id) + "\" data-test=\"ders-sonu\"><h2>" + esc(shortDay(lesson.startsAt)) + " dersinin notunu yazın</h2><p class=\"panel-line\">" + esc([lesson.group, lesson.topic ? "Konu: " + lesson.topic : ""].filter(Boolean).join(" · ")) + "</p>" +
+      "<fieldset class=\"panel-absent\"><legend>Derse kim gelmedi? Adına dokunun.</legend>" + lesson.children.map((child) =>
         "<label class=\"pick\"><input type=\"checkbox\" name=\"absent\" value=\"" + esc(child.id) + "\"" + (lesson.absent.indexOf(child.id) !== -1 ? " checked" : "") + "><span><strong>" + esc(child.name) + "</strong></span></label>").join("") + "</fieldset>" +
       "<label class=\"panel-field\">Ne öğrendiler?<textarea name=\"learned\" rows=\"2\" maxlength=\"300\">" + esc(lesson.learned) + "</textarea></label>" +
       "<label class=\"panel-field\">Evde ne denesinler?<textarea name=\"home\" rows=\"2\" maxlength=\"300\">" + esc(lesson.home) + "</textarea></label>" +
       "<p class=\"panel-line\">Veli bu notu aynen okur.</p><p class=\"form-error\" data-error role=\"alert\"></p><button type=\"submit\" class=\"btn btn-primary panel-main\">Kaydet</button></form>";
   }
 
-  function lessonCard(lesson) {
+  function linkForm(lesson) {
+    return "<form class=\"panel-link\" data-link=\"" + esc(lesson.group) + "\"><label class=\"panel-field\">Ders linki<input name=\"link\" type=\"url\" inputmode=\"url\" placeholder=\"https://\" value=\"" + esc(lesson.link) + "\"></label>" +
+      "<p class=\"form-error\" data-error role=\"alert\"></p><button type=\"submit\" class=\"btn " + (lesson.link ? "btn-ghost" : "btn-primary") + "\">Linki kaydet</button></form>";
+  }
+
+  function lessonBody(lesson) {
     const link = safeLink(lesson.link);
+    return (link ? joinLink("Dersi başlat", link) : linkForm(lesson)) + row("Çocuklar", lesson.children.length + " çocuk", "", roster(lesson)) + (link ? row("Ders linki", "Değiştirmek için açın", "", linkForm(lesson)) : "");
+  }
+
+  function lessonCard(lesson) {
     return "<section class=\"panel-card panel-next\" data-test=\"siradaki\"><h2>Sıradaki ders</h2>" + when(lesson) +
-      (lesson.topic ? "<p class=\"panel-topic\">" + icon("kitap") + esc(lesson.topic) + "</p>" : "") + "<p class=\"panel-topic\">" + icon("grup") + esc(lesson.group) + "</p>" +
-      (link ? joinLink("Dersi başlat", link) : "<p class=\"panel-wait\">Dersi başlatmak için linki yapıştırın.</p>") +
-      "<form class=\"panel-link\" data-link=\"" + esc(lesson.group) + "\"><label class=\"panel-field\">Grubun ders linki<input name=\"link\" type=\"url\" inputmode=\"url\" placeholder=\"https://\" value=\"" + esc(lesson.link) + "\"></label>" +
-      "<button type=\"submit\" class=\"btn btn-ghost\">Linki kaydet</button><p class=\"form-error\" data-error role=\"alert\"></p></form>" + roster(lesson) + "</section>";
+      "<p class=\"panel-topic\">" + icon("grup") + esc(lesson.group) + "</p>" + (lesson.topic ? "<p class=\"panel-topic\">" + icon("kitap") + "Konu: " + esc(lesson.topic) + "</p>" : "") + lessonBody(lesson) + "</section>";
   }
 
-  function savedArticle(lesson) {
+  function otherLessons(lessons) {
+    if (!lessons.length) return "";
+    return "<section class=\"panel-card\" data-test=\"diger-gruplar\"><h2>Diğer grupların sıradaki dersi</h2>" + lessons.map((lesson) => row(dayText(lesson.startsAt) + " " + hourText(lesson.startsAt), lesson.group, safeLink(lesson.link) ? "" : warn("Link yok"), lessonBody(lesson))).join("") + "</section>";
+  }
+
+  function savedRow(lesson, isFirst) {
     const absent = lesson.children.filter((child) => lesson.absent.indexOf(child.id) !== -1).map((child) => child.name);
-    return "<article class=\"panel-past\" data-done=\"" + esc(lesson.id) + "\"><h3>" + lessonTitle(lesson) + " <span class=\"panel-saved\">Kaydedildi ✓</span></h3>" +
-      (lesson.learned ? "<p>" + icon("kitap") + "<span>" + esc(lesson.learned) + "</span></p>" : "") +
-      (lesson.home ? "<p>" + icon("ev") + "<span>" + esc(lesson.home) + "</span></p>" : "") +
-      (absent.length ? "<p class=\"panel-line\">Gelmeyen: " + esc(absent.join(", ")) + "</p>" : "") +
-      "<button type=\"button\" class=\"btn btn-ghost\" data-edit=\"" + esc(lesson.id) + "\">Düzelt</button></article>";
-  }
-
-  function groupBlock(lessons, now) {
-    const open = lessons.filter((lesson) => lesson.status === "planlandi").sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
-    const done = lessons.filter((lesson) => lesson.status === "yapildi").sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt));
-    const time = now.getTime();
-    const ended = open.filter((lesson) => time >= Date.parse(lesson.endsAt))[0];
-    const current = open.filter((lesson) => time < Date.parse(lesson.endsAt))[0];
-    const running = current && time >= Date.parse(current.startsAt);
-    const fresh = done[0] && time - Date.parse(done[0].startsAt) <= 2 * DAY_MS ? done.shift() : null;
-    return (ended ? recordForm(ended) : "") +
-      (fresh ? "<section class=\"panel-card panel-news\" data-test=\"kaydedilen\">" + savedArticle(fresh) + "</section>" : "") +
-      (current ? lessonCard(current) + (running && !ended ? recordForm(current) : "") : "<section class=\"panel-card\"><p>Sırada ders yok.</p></section>") +
-      (done.length ? "<section class=\"panel-card\" data-test=\"yapilan\"><h2>İşlenen dersler</h2>" + done.map(savedArticle).join("") + "</section>" : "");
-  }
-
-  function lessonsView(data, now) {
-    const soonest = (group) => Math.min(...data.lessons.filter((lesson) => lesson.group === group && lesson.status === "planlandi" && Date.parse(lesson.endsAt) > now.getTime()).map((lesson) => Date.parse(lesson.startsAt)));
-    const groups = Array.from(new Set(data.lessons.map((lesson) => lesson.group))).sort((a, b) => soonest(a) - soonest(b) || 0);
-    return groups.length ? groups.map((group) => groupBlock(data.lessons.filter((lesson) => lesson.group === group), now)).join("") : "<section class=\"panel-card\"><p>Sırada ders yok.</p></section>";
+    return row(lesson.topic || "Ders", shortDay(lesson.startsAt) + " · " + lesson.group, good("Not yazıldı ✓"), "<div data-done=\"" + esc(lesson.id) + "\">" + noteLines(lesson, ["Ne öğrendiler", "Evde denesinler"]) +
+      (absent.length ? "<p class=\"panel-line\">Gelmeyen: " + esc(absent.join(", ")) + "</p>" : "") + "<button type=\"button\" class=\"btn btn-ghost\" data-edit=\"" + esc(lesson.id) + "\">Düzelt</button></div>", "data-test=\"kaydedilen\"" + (isFirst ? " open" : ""));
   }
 
   function coach(box, data, now, door, changed) {
-    box.innerHTML = "<div class=\"panel\" data-test=\"antrenor-ekrani\"><p class=\"panel-who\">" + esc(data.name) + "</p>" + lessonsView(data, now) + "</div>";
+    const time = now.getTime();
+    const open = data.lessons.filter((lesson) => lesson.status === "planlandi").sort(byTime);
+    const ended = open.filter((lesson) => time >= Date.parse(lesson.endsAt));
+    const ahead = open.filter((lesson) => time < Date.parse(lesson.endsAt)).filter((lesson, index, list) => list.findIndex((other) => other.group === lesson.group) === index);
+    const done = data.lessons.filter((lesson) => lesson.status === "yapildi").sort((a, b) => byTime(b, a));
+    box.innerHTML = "<div class=\"panel\" data-test=\"antrenor-ekrani\">" + head("Antrenör sayfası", data.name) +
+      (ahead.length ? lessonCard(ahead[0]) : "<section class=\"panel-card\"><p>Sırada ders yok.</p></section>") +
+      ended.concat(ahead.filter((lesson) => time >= Date.parse(lesson.startsAt))).map(recordForm).join("") + otherLessons(ahead.slice(1)) +
+      (done.length ? "<section class=\"panel-card\" data-test=\"yapilan\"><h2>Geçmiş dersler</h2>" + done.map((lesson, index) => savedRow(lesson, index === 0)).join("") + "</section>" : "") + "</div>";
+    bindExit(box, door);
     bindLessons(box, data, door, changed);
   }
 
@@ -9574,6 +10105,7 @@ globalThis.App.panel = (function () {
     button.disabled = true;
     return door.send(type, payload).then((answer) => {
       button.disabled = false;
+      if (answer.ok) App.ui.toast("Kaydedildi.");
       if (answer.ok || answer.reason === "oturum") changed();
       else error.textContent = reasonText(answer.reason, special);
     });
@@ -9614,27 +10146,52 @@ globalThis.App.panel = (function () {
     }));
   }
 
-  const RESULTS = [["ulasilamadi", "Ulaşılamadı"], ["dusunuyor", "Düşünüyor"], ["kabul", "Kabul"], ["vazgecti", "Vazgeçti"]];
+  const RESULTS = [["ulasilamadi", "Ulaşılamadı"], ["dusunuyor", "Düşünüyor"], ["kabul", "Kaydolacak"], ["vazgecti", "Vazgeçti"]];
   const CLOSED = ["kabul", "vazgecti"];
   let managerTab = "ozet";
 
-  const weekOf = (iso) => {
-    const local = new Date(Date.parse(iso) + 3 * 60 * 60 * 1000);
-    return Math.floor((local.getTime() / DAY_MS + 3) / 7);
-  };
+  const tile = (label, value, tab) => "<button type=\"button\" data-tab=\"" + tab + "\"><strong>" + value + "</strong><span>" + label + "</span></button>";
 
   function overview(data, now, waiting) {
-    const open = data.groups.filter((group) => !(group.total && group.done >= group.total));
-    const week = weekOf(now.toISOString());
-    const lessons = data.lessons.filter((lesson) => lesson.status !== "iptal" && weekOf(lesson.startsAt) === week).length;
-    const sum = (key) => open.reduce((total, group) => total + group[key], 0);
-    const tile = (label, value) => "<div><dd>" + value + "</dd><dt>" + label + "</dt></div>";
-    return "<dl class=\"panel-tiles\" data-test=\"ozet-sayilar\">" + tile("Açık grup", open.length) + tile("Bu hafta ders", lessons) + tile("Dolu yer", sum("taken") + "/" + sum("size")) + tile("Aranacak veli", waiting) + "</dl>" +
-      open.map((group) => "<section class=\"panel-card\" data-test=\"grup\"><h2>" + esc(group.name) + "</h2><p class=\"panel-topic\">" + icon("kisi") + esc(group.coach) + "</p>" +
-        "<div class=\"panel-seats\"><meter min=\"0\" max=\"" + esc(group.size) + "\" value=\"" + esc(group.taken) + "\" aria-label=\"Doluluk\"></meter><strong>" + esc(group.taken + "/" + group.size) + "</strong></div>" +
-        "<dl class=\"panel-facts\"><div><dt>Sıradaki</dt><dd>" + (group.next ? esc(shortDay(group.next) + " " + hourText(group.next)) : "Yok") + "</dd></div>" +
-        "<div><dt>Yapılan ders</dt><dd>" + esc(group.done + "/" + group.total) + "</dd></div>" +
-        "<div><dt>Bitiş</dt><dd>" + (group.endsAt ? esc(shortDay(group.endsAt)) : "Belli değil") + "</dd></div></dl></section>").join("");
+    const alerts = App.rules.clubAlerts(data, now);
+    return "<div class=\"panel-tiles\" data-test=\"ozet-sayilar\">" + tile("kayıtlı öğrenci", data.students.length, "ogrenciler") + tile("öğrencinin dersi planlı", data.students.filter((child) => child.next).length, "ogrenciler") +
+      tile("öğrenci ödemedi", data.students.filter((child) => !child.paid).length, "ogrenciler") + tile("veli aranacak", waiting, "basvurular") + "</div>" +
+      "<section class=\"panel-card panel-alerts\" data-test=\"dikkat\"><h2>Yapılacaklar</h2>" + (alerts.length ? "<ul>" + alerts.map((alert) => "<li><button type=\"button\" data-tab=\"" + alert.tab + "\" data-open=\"" + esc(alert.key) + "\"><strong>" + esc(alert.title) + "</strong><span>" + esc(alert.text) + "</span></button></li>").join("") + "</ul>" : "<p>Her şey yolunda.</p>") + "</section>";
+  }
+
+  function contactPair(phone, main) {
+    return phone ? "<div class=\"panel-contact\"><a class=\"btn " + main + "\" data-contact href=\"tel:" + esc(String(phone).replace(/\s/g, "")) + "\">Ara</a>" +
+      "<a class=\"btn btn-ghost\" data-contact href=\"https://wa.me/" + esc(waNumber(phone)) + "\" target=\"_blank\" rel=\"noopener\">WhatsApp</a></div>" : "";
+  }
+
+  const facts = (pairs) => "<dl class=\"panel-facts\">" + pairs.filter((pair) => pair[1]).map((pair) => "<div><dt>" + pair[0] + "</dt><dd>" + esc(pair[1]) + "</dd></div>").join("") + "</dl>";
+  const list = (rows, empty) => "<section class=\"panel-card panel-list\">" + (rows || "<p>" + empty + "</p>") + "</section>";
+
+  function studentRow(child) {
+    const left = Math.max(0, child.total - child.taken);
+    return row(child.name, child.taken + " ders aldı, " + left + " kaldı", child.paid ? good("Ödedi ✓") : warn("Ödemedi"),
+      facts([["Grup", child.group], ["Antrenör", child.coach], ["Sıradaki ders", child.next ? dayHour(child.next) : "Yok"], ["Veli", child.parent]]) +
+      "<form data-pay=\"" + esc(child.id) + "\" data-paid=\"" + !child.paid + "\"><p class=\"form-error\" data-error role=\"alert\"></p><button type=\"submit\" class=\"btn " + (child.paid ? "btn-ghost" : "btn-primary") + "\">" + (child.paid ? "Ödemeyi geri al" : "Ödendi olarak işaretle") + "</button></form>" + contactPair(child.phone, "btn-ghost"),
+      "data-test=\"ogrenci\" data-key=\"" + esc(child.id) + "\"");
+  }
+
+  function studentsView(data) {
+    return list(data.students.slice().sort((a, b) => a.paid - b.paid || a.name.localeCompare(b.name, "tr")).map(studentRow).join(""), "Kayıtlı öğrenci yok.");
+  }
+
+  function coachForm(item, data) {
+    const own = item ? item.groups : [];
+    const free = data.groups.filter((group) => own.indexOf(group.name) !== -1 || !data.coaches.some((other) => other.groups.indexOf(group.name) !== -1));
+    return "<form novalidate data-coach=\"" + esc(item ? item.email : "") + "\">" +
+      "<label class=\"panel-field\">Ad soyad<input name=\"name\" maxlength=\"60\" autocomplete=\"off\" value=\"" + esc(item ? item.name : "") + "\"></label>" +
+      "<label class=\"panel-field\">E-posta<input name=\"email\" type=\"email\" inputmode=\"email\" autocomplete=\"off\" value=\"" + esc(item ? item.email : "") + "\"><small>Siteye bu e-postayla girer.</small></label>" +
+      "<fieldset class=\"panel-groups\"><legend>Hangi gruplara ders veriyor? Dokunup seçin.</legend>" + (free.map((group) => "<label class=\"pick\"><input type=\"checkbox\" name=\"groups\" value=\"" + esc(group.name) + "\"" + (own.indexOf(group.name) !== -1 ? " checked" : "") + "><span><strong>" + esc(group.name) + "</strong><small>" + esc(group.taken + "/" + group.size) + " çocuk" + (group.next ? " · Sıradaki " + esc(dayHour(group.next)) : "") + "</small></span></label>").join("") || "<p>Boş grup yok. Grubu önce öbür antrenörden kaldırın.</p>") + "</fieldset>" +
+      "<p class=\"form-error\" data-error role=\"alert\"></p><button type=\"submit\" class=\"btn " + (item ? "btn-ghost" : "btn-primary") + "\">" + (item ? "Kaydet" : "Antrenörü ekle") + "</button></form>";
+  }
+
+  function coachesView(data) {
+    return list(data.coaches.map((item) => row(item.name, item.email, "", coachForm(item, data), "data-test=\"antrenor\" data-key=\"" + esc(item.email) + "\"")).join(""), "Henüz antrenör yok.") +
+      list(row("Yeni antrenör ekle", "Ad, e-posta ve grup", "", coachForm(null, data), "data-test=\"yeni-antrenor\" data-key=\"yeni\""), "");
   }
 
   function waNumber(phone) {
@@ -9642,40 +10199,57 @@ globalThis.App.panel = (function () {
     return digits.startsWith("0") ? "9" + digits : digits;
   }
 
-  function callCard(call, groups, now) {
+  function callRow(call, groups, now) {
     const closed = CLOSED.indexOf(call.result) !== -1;
     const late = !closed && App.rules.callOverdue(call.arrivedAt, now);
-    return "<form class=\"panel-card panel-call" + (late ? " is-late" : "") + "\" data-call=\"" + esc(call.id) + "\" data-test=\"arama\">" +
-      "<h3>" + esc(call.child || "Adsız") + " <span>" + esc(call.birthYear) + "</span></h3>" +
-      (late ? "<p><span class=\"panel-chip\">Bir iş günü geçti</span></p>" : "") +
-      "<p class=\"panel-line\">" + [call.level, call.slot, call.callTime].filter(Boolean).map(esc).join(" · ") + "</p>" +
-      "<p class=\"panel-line\">" + [call.parent, call.phone, call.arrivedAt ? shortDay(call.arrivedAt) : ""].filter(Boolean).map(esc).join(" · ") + "</p>" +
-      (call.phone ? "<div class=\"panel-contact\"><a class=\"btn btn-primary\" data-contact href=\"tel:" + esc(String(call.phone).replace(/\s/g, "")) + "\">Ara</a>" +
-      "<a class=\"btn btn-ghost\" data-contact href=\"https://wa.me/" + esc(waNumber(call.phone)) + "\" target=\"_blank\" rel=\"noopener\">WhatsApp</a></div>" : "") +
-      "<fieldset class=\"panel-result\"><legend>Sonuç</legend>" + RESULTS.map(([id, label]) =>
+    const result = (RESULTS.find((item) => item[0] === call.result) || [])[1];
+    const badge = call.result === "kabul" ? good(result) : late ? warn("Gecikti") : result ? "<b class=\"panel-badge\">" + result + "</b>" : warn("Aranacak");
+    return row(call.child || "Adsız", call.arrivedAt ? shortDay(call.arrivedAt) + " başvurdu" : "", badge,
+      facts([["Veli", call.parent], ["Telefon", call.phone], ["Doğum yılı", call.birthYear], ["Seviye", call.level], ["İstediği saat", call.slot], ["Ne zaman arayalım", call.callTime]]) + contactPair(call.phone, "btn-primary") +
+      "<form class=\"panel-call\" data-call=\"" + esc(call.id) + "\"><fieldset class=\"panel-result\"><legend>Arama sonucu</legend>" + RESULTS.map(([id, label]) =>
         "<label class=\"pick\"><input type=\"radio\" name=\"result\" value=\"" + id + "\"" + (call.result === id ? " checked" : "") + "><span><strong>" + label + "</strong></span></label>").join("") + "</fieldset>" +
       "<label class=\"panel-field panel-group\">Grup<select name=\"group\"><option value=\"\">Seçin</option>" + groups.map((group) =>
         "<option value=\"" + esc(group.name) + "\"" + (call.group === group.name ? " selected" : "") + ">" + esc(group.name + " · " + group.taken + "/" + group.size) + "</option>").join("") + "</select></label>" +
       "<label class=\"panel-field\">Not<textarea name=\"note\" rows=\"2\" maxlength=\"300\">" + esc(call.note) + "</textarea></label>" +
-      "<p class=\"form-error\" data-error role=\"alert\"></p><button type=\"submit\" class=\"btn btn-ghost\">Kaydet</button></form>";
+      "<p class=\"form-error\" data-error role=\"alert\"></p><button type=\"submit\" class=\"btn btn-primary\">Kaydet</button></form>", "data-test=\"arama\" data-key=\"" + esc(call.id) + "\"");
   }
 
+  const TABS = [["ozet", "Özet"], ["basvurular", "Başvurular"], ["ogrenciler", "Öğrenciler"], ["antrenorler", "Antrenörler"]];
+
   function manager(box, data, now, door, changed) {
-    const calls = data.calls.slice().sort((a, b) => (CLOSED.indexOf(a.result) !== -1) - (CLOSED.indexOf(b.result) !== -1) || (Date.parse(a.arrivedAt) || Infinity) - (Date.parse(b.arrivedAt) || Infinity) || 0);
-    const waiting = calls.filter((call) => CLOSED.indexOf(call.result) === -1).length;
-    const tab = (id, label) => "<button type=\"button\" class=\"trial-choice\" data-tab=\"" + id + "\" aria-pressed=\"" + (managerTab === id) + "\">" + label + "</button>";
-    box.innerHTML = "<div class=\"panel\" data-test=\"yonetici-ekrani\"><p class=\"panel-who\">" + esc(data.name) + "</p>" +
-      "<div class=\"panel-tabs\" role=\"group\" aria-label=\"Bölüm\">" + tab("ozet", "Özet") + tab("aranacaklar", "Aranacaklar") + tab("dersler", "Dersler") + "</div>" +
-      (managerTab === "dersler" ? lessonsView(data, now) : managerTab === "ozet" ? overview(data, now, waiting) : calls.map((call) => callCard(call, data.groups, now)).join("") || "<section class=\"panel-card\"><p>Aranacak kimse yok.</p></section>") + "</div>";
+    const isClosed = (call) => CLOSED.indexOf(call.result) !== -1;
+    const calls = data.calls.slice().sort((a, b) => isClosed(a) - isClosed(b) || (Date.parse(a.arrivedAt) || Infinity) - (Date.parse(b.arrivedAt) || Infinity) || 0);
+    const views = {
+      ozet: () => overview(data, now, calls.filter((call) => !isClosed(call)).length),
+      basvurular: () => list(calls.map((call) => callRow(call, data.groups, now)).join(""), "Aranacak kimse yok."),
+      ogrenciler: () => studentsView(data),
+      antrenorler: () => coachesView(data),
+    };
+    box.innerHTML = "<div class=\"panel\" data-test=\"yonetici-ekrani\">" + head("Yönetici sayfası", data.name) +
+      "<div class=\"panel-tabs\" role=\"group\" aria-label=\"Bölüm\">" + TABS.map(([id, label]) => "<button type=\"button\" data-tab=\"" + id + "\" aria-pressed=\"" + (managerTab === id) + "\">" + label + "</button>").join("") + "</div>" + views[managerTab]() + "</div>";
+    bindExit(box, door);
     box.querySelectorAll("[data-tab]").forEach((item) => item.addEventListener("click", () => {
+      const key = item.getAttribute("data-open");
       managerTab = item.getAttribute("data-tab");
       manager(box, data, now, door, changed);
+      const target = key && Array.from(box.querySelectorAll("[data-key]")).find((found) => found.getAttribute("data-key") === key);
+      if (target) target.open = true;
+      (target ? target.querySelector("summary") : box.querySelector(".panel-tabs [aria-pressed=true]")).focus({ preventScroll: !target });
     }));
-    bindLessons(box, data, door, changed);
-    box.querySelectorAll("[data-contact]").forEach((item) => item.addEventListener("click", (event) => {
-      if (!door.trial) return;
+    box.querySelectorAll("form[data-pay]").forEach((form) => form.addEventListener("submit", (event) => {
       event.preventDefault();
-      App.ui.toast("Denemede arama ve mesaj açılmaz.");
+      submit(form, door, changed, "odeme-isle", { applicationId: form.getAttribute("data-pay"), paid: form.getAttribute("data-paid") === "true" });
+    }));
+    box.querySelectorAll("form[data-coach]").forEach((form) => form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const name = form.elements.name.value.trim();
+      const email = form.elements.email.value.trim().toLowerCase();
+      if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+        form.querySelector("[data-error]").textContent = name ? "E-postayı ornek@eposta.com biçiminde yazın." : "Ad soyad yazın.";
+        return;
+      }
+      const groups = Array.from(form.querySelectorAll("[name=groups]:checked"), (input) => input.value);
+      submit(form, door, changed, "antrenor-kaydet", { before: form.getAttribute("data-coach"), name, email, groups });
     }));
     box.querySelectorAll("form[data-call]").forEach((form) => form.addEventListener("submit", (event) => {
       event.preventDefault();
@@ -9683,10 +10257,10 @@ globalThis.App.panel = (function () {
       const result = (form.querySelector("[name=result]:checked") || {}).value;
       const group = result === "kabul" ? form.elements.group.value : "";
       if (!result || (result === "kabul" && !group)) {
-        error.textContent = result ? "Kabul için grup seçin." : "Sonucu seçin.";
+        error.textContent = result ? "Kaydolacaksa grup seçin." : "Sonucu seçin.";
         return;
       }
-      submit(form, door, changed, "arama", { applicationId: form.getAttribute("data-call"), result, group, note: form.elements.note.value.trim() }, result === "kabul" ? { bilgi: "Kabul edilemedi. Grupta yer ya da yazılı ders olmayabilir." } : null);
+      submit(form, door, changed, "arama", { applicationId: form.getAttribute("data-call"), result, group, note: form.elements.note.value.trim() }, result === "kabul" ? { bilgi: "Kaydedilemedi. Grupta yer ya da yazılı ders olmayabilir." } : null);
     }));
   }
 
@@ -9694,9 +10268,9 @@ globalThis.App.panel = (function () {
 
   function login(box, door, done, email) {
     if (!email) {
-      box.innerHTML = "<form class=\"panel panel-login\" novalidate data-test=\"giris\"><h2>Giriş yapın</h2><p>Şifre yok. E-postanıza kod gelir.</p>" +
+      box.innerHTML = "<form class=\"panel panel-login\" novalidate data-test=\"giris\"><h1>Derslerinize girin</h1><p>Şifre yok. E-postanıza kod gelir.</p>" +
         "<label class=\"panel-field\">E-posta<input name=\"email\" type=\"email\" autocomplete=\"email\" inputmode=\"email\"></label>" +
-        "<p class=\"form-error\" data-error role=\"alert\"></p><button type=\"submit\" class=\"btn btn-primary panel-main\">Kod gönder</button></form>";
+        "<p class=\"form-error\" data-error role=\"alert\"></p><button type=\"submit\" class=\"btn btn-primary panel-main\">Kod gönder</button><p class=\"panel-line\">Antrenörler de buradan girer.</p></form>";
       const form = box.querySelector("form");
       form.addEventListener("submit", (event) => {
         event.preventDefault();
@@ -9713,7 +10287,7 @@ globalThis.App.panel = (function () {
       });
       return;
     }
-    box.innerHTML = "<form class=\"panel panel-login\" novalidate data-test=\"giris-kodu\"><h2>Kodu yazın</h2><p>" + esc(email) + " kayıtlıysa 6 haneli kod gönderildi.</p>" +
+    box.innerHTML = "<form class=\"panel panel-login\" novalidate data-test=\"giris-kodu\"><h1>Kodu yazın</h1><p>" + esc(email) + " kayıtlıysa 6 haneli kod gönderildi.</p>" +
       "<fieldset class=\"panel-code\"><legend class=\"sr-only\">6 haneli kod</legend>" + Array.from({ length: CODE_LENGTH }, (_, index) =>
         "<input inputmode=\"numeric\" pattern=\"[0-9]*\" aria-label=\"" + (index + 1) + ". hane\"" + (index === 0 ? " autocomplete=\"one-time-code\"" : " maxlength=\"1\"") + ">").join("") + "</fieldset>" +
       "<p class=\"form-error\" data-error role=\"alert\"></p><p class=\"panel-line\">Kod gelmediyse gereksiz klasörüne bakın.</p>" +
@@ -9764,7 +10338,11 @@ globalThis.App.panel = (function () {
     inputs[0].focus();
   }
 
-  return { parent, coach, manager, login, reasonText };
+  function openTab(id) {
+    managerTab = id;
+  }
+
+  return { parent, coach, manager, login, reasonText, openTab };
 })();
 
 ;
@@ -9803,7 +10381,7 @@ globalThis.App.account = (function () {
 
   async function show(main) {
     main.setAttribute("data-state", "profil:hesap");
-    main.innerHTML = "<div class=\"panel-page\"><h1 class=\"sr-only\">Profil</h1><div data-panel></div></div>";
+    main.innerHTML = "<div class=\"panel-page\"><div data-panel></div></div>";
     const box = main.querySelector("[data-panel]");
     const again = () => show(main);
     if (!token()) {
@@ -9822,15 +10400,13 @@ globalThis.App.account = (function () {
       box.querySelector("[data-retry]").addEventListener("click", again);
       return;
     }
-    box.innerHTML = "<div data-role></div><p class=\"panel-exit\"><button type=\"button\" class=\"link\" data-exit>Çıkış yap</button></p>";
-    const view = box.querySelector("[data-role]");
-    if (data.role === "veli") App.panel.parent(view, data, App.store.now());
-    else if (data.role === "yonetici") App.panel.manager(view, data, App.store.now(), door, again);
-    else App.panel.coach(view, data, App.store.now(), door, again);
-    box.querySelector("[data-exit]").addEventListener("click", () => send("cikis", {}).then(() => {
+    door.exit = () => send("cikis", {}).then(() => {
       keep("");
       again();
-    }));
+    });
+    if (data.role === "veli") App.panel.parent(box, data, App.store.now(), door);
+    else if (data.role === "yonetici") App.panel.manager(box, data, App.store.now(), door, again);
+    else App.panel.coach(box, data, App.store.now(), door, again);
   }
 
   return { show };

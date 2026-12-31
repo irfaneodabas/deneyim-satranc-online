@@ -1,0 +1,813 @@
+.road-start {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.road-start legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-size: var(--fs-l);
+  font-weight: 700;
+}
+
+.road-start > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.road-start .pick > span {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  min-height: 48px;
+  padding: var(--space-2);
+  text-align: center;
+  line-height: 1.2;
+}
+
+.road-start > p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  margin: var(--space-1) 0 0;
+}
+
+.road-jump {
+  --press: on;
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.road-jump svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.road-hours {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--green-deep);
+  font-weight: 600;
+}
+
+.road-tip {
+  margin: var(--space-3) 0 var(--space-2);
+  color: var(--ink-soft);
+  font-size: var(--fs-s);
+}
+
+.road {
+  position: relative;
+  display: grid;
+  overflow: clip;
+  border-radius: 20px;
+}
+
+.road-course,
+.road-sheet {
+  --land: #dff3e6;
+  --next: #f9dfa0;
+  --dot: #4fbd7c;
+  --dot-lip: #1b7a42;
+  --on: var(--ink);
+  --on-soft: var(--ink-soft);
+  --size: 46px;
+  --tall: 70px;
+}
+
+[data-tone="sari"] {
+  --land: #f9dfa0;
+  --next: #a99cf0;
+  --dot: #f2a93a;
+  --dot-lip: #a86a00;
+  --size: 50px;
+}
+
+[data-tone="mor"] {
+  --land: #a99cf0;
+  --next: #1f1a44;
+  --dot: #cfc6ff;
+  --dot-lip: #33259c;
+  --on-soft: var(--ink);
+  --size: 54px;
+  --tall: 66px;
+}
+
+[data-tone="gece"] {
+  --land: #1f1a44;
+  --next: #0f0c28;
+  --dot: #ffd24a;
+  --dot-lip: #b97f0c;
+  --on: #fff;
+  --on-soft: #d9d4f5;
+  --size: 58px;
+  --tall: 70px;
+}
+
+.road-course {
+  padding: var(--space-3) var(--space-3) 0;
+  background: linear-gradient(var(--land) calc(100% - 120px), var(--next));
+  color: var(--on);
+}
+
+.road-sign {
+  position: relative;
+  z-index: 1;
+  padding: var(--space-2) var(--space-4) 10px;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--bg);
+  box-shadow: var(--pop);
+  color: var(--ink);
+}
+
+.road-sign h2,
+.road-sign p {
+  margin: 0;
+}
+
+.road-sign h2 {
+  font-size: 1.375rem;
+  line-height: 1.2;
+}
+
+.road-sign p:first-child {
+  color: var(--ink-soft);
+  font-size: var(--fs-s);
+  font-weight: 700;
+}
+
+.road-sign .road-adds {
+  margin-top: 2px;
+  line-height: 1.35;
+}
+
+.road-hard {
+  position: absolute;
+  top: 9px;
+  right: var(--space-4);
+  display: flex;
+  gap: 3px;
+  align-items: flex-end;
+}
+
+.road-hard i {
+  width: 6px;
+  height: 5px;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.road-hard i:nth-child(2) {
+  height: 9px;
+}
+
+.road-hard i:nth-child(3) {
+  height: 13px;
+}
+
+.road-hard i:nth-child(4) {
+  height: 17px;
+}
+
+.road-hard .is-on {
+  background: var(--ink);
+}
+
+.road-rows {
+  isolation: isolate;
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.road-row {
+  --lane: 128px;
+  position: relative;
+  min-height: var(--tall);
+}
+
+.road-strip {
+  position: absolute;
+  inset: -0.5px auto -0.5px 0;
+  width: var(--lane);
+  height: calc(100% + 1px);
+  overflow: visible;
+  fill: none;
+}
+
+.road-strip path {
+  stroke: rgb(255 255 255 / 45%);
+  stroke: color-mix(in srgb, #fff 45%, var(--land));
+  stroke-width: 26px;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.road-strip.is-walked path {
+  stroke: #fff;
+}
+
+.road-strip path + path {
+  stroke: transparent;
+  stroke-width: 3px;
+  stroke-dasharray: 2 11;
+  stroke-linecap: round;
+}
+
+.road-strip.is-walked path + path {
+  stroke: var(--dot-lip);
+}
+
+.road-stop {
+  --press: on;
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: var(--lane) minmax(0, 1fr);
+  align-items: center;
+  width: 100%;
+  min-height: var(--tall);
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.road-dot {
+  position: relative;
+  left: var(--at);
+  display: grid;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  margin-left: calc(var(--size) / -2 - 4px);
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--dot);
+  box-shadow: 0 5px 0 var(--dot-lip), 0 6px 0 1px var(--ink), inset 0 4px 0 rgb(255 255 255 / 35%);
+  color: var(--ink);
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+
+.road-stop .road-text {
+  padding-left: 6px;
+}
+
+.road-text {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  line-height: 1.3;
+}
+
+.road-text strong {
+  font-size: 1.0625rem;
+}
+
+.road-text small {
+  color: var(--ink-soft);
+  font-size: var(--fs-s);
+}
+
+.road-tags:empty {
+  display: none;
+}
+
+.road-tags {
+  color: var(--on-soft);
+  font-size: var(--fs-s);
+}
+
+.road-tick {
+  display: none;
+  width: 30px;
+  height: 30px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.is-known .road-tick {
+  display: inline-block;
+}
+
+.road-text .road-tick {
+  width: 20px;
+  height: 20px;
+  margin-left: 4px;
+  stroke: var(--dot-lip);
+  vertical-align: -4px;
+}
+
+.is-known .road-no {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.road-skip,
+.is-known .road-tags {
+  display: none;
+}
+
+.is-known .road-skip {
+  display: block;
+  color: var(--dot-lip);
+  font-size: var(--fs-s);
+  font-weight: 600;
+}
+
+.road-here {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: calc(50% + 28px);
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--ink);
+  color: #fff;
+  font-size: var(--fs-s);
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.road-walker {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.road-walker img {
+  position: absolute;
+  bottom: -9px;
+  left: -28px;
+  width: 56px;
+  height: 56px;
+  max-width: none;
+  object-fit: contain;
+}
+
+.road-row:first-child {
+  padding-top: 34px;
+}
+
+.road-row.is-start {
+  padding-top: 50px;
+}
+
+.road-prize {
+  display: grid;
+  grid-template-columns: var(--lane) minmax(0, 1fr);
+  align-items: center;
+  min-height: 112px;
+  padding-bottom: var(--space-3);
+}
+
+.road-course + .road-course {
+  margin-top: -1px;
+}
+
+.road-row:last-child {
+  padding-bottom: var(--space-5);
+}
+
+.road-prize > img {
+  --big: 84px;
+  position: relative;
+  z-index: 1;
+  left: var(--at);
+  width: var(--big);
+  height: var(--big);
+  margin-left: calc(var(--big) / -2);
+  object-fit: contain;
+}
+
+[data-tone="sari"] .road-prize > img {
+  --big: 96px;
+}
+
+[data-tone="mor"] .road-prize > img {
+  --big: 108px;
+}
+
+[data-tone="gece"] .road-prize > img {
+  --big: 124px;
+}
+
+.road-team {
+  display: flex;
+  margin: 6px 0 0 -4px;
+}
+
+.road-team img {
+  width: 34px;
+  height: 34px;
+  margin-right: -6px;
+  object-fit: contain;
+}
+
+.road-prize .road-text {
+  position: relative;
+  z-index: 1;
+  padding: var(--space-2) var(--space-3);
+  border: 2px dashed var(--dot-lip);
+  border-radius: var(--radius-card);
+  background: #fff;
+  color: var(--ink);
+}
+
+.road-sheet {
+  display: block;
+}
+
+.road-info,
+.road-try {
+  padding: var(--space-4);
+}
+
+.road-info {
+  background: var(--land);
+  color: var(--on);
+}
+
+[data-tone="gece"] .coach-close {
+  color: #fff;
+}
+
+[data-tone="gece"] .coach-close:hover {
+  background: rgb(255 255 255 / 15%);
+}
+
+.road-where {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0 44px var(--space-2) 0;
+  font-size: var(--fs-s);
+  font-weight: 600;
+}
+
+.road-where .road-dot {
+  left: 0;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.road-sheet h2:focus {
+  outline: 0;
+}
+
+.road-sheet h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-m);
+}
+
+.road-out {
+  margin: var(--space-1) 0 var(--space-3);
+}
+
+.road-out span {
+  font-weight: 700;
+}
+
+.road-out span::after {
+  content: ":";
+}
+
+.road-sheet .road-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.road-topics li {
+  color: var(--ink);
+  padding: 5px 12px;
+  border: 1px solid var(--dot-lip);
+  border-radius: var(--radius-pill);
+  background: #fff;
+  font-size: var(--fs-s);
+  font-weight: 600;
+}
+
+.road-sheet h3 small {
+  color: var(--on-soft);
+  font-weight: 400;
+}
+
+.road-sheet .road-terms {
+  gap: 4px;
+  margin-top: var(--space-3);
+  font-size: var(--fs-s);
+}
+
+.road-try .chess-board span {
+  position: relative;
+}
+
+.road-try .chess-board {
+  counter-reset: rank 9 file;
+  max-width: 260px;
+  margin: 0 auto var(--space-3);
+}
+
+.road-try .chess-board span:nth-child(8n + 1) {
+  counter-increment: rank -1;
+}
+
+.road-try .chess-board span:nth-child(8n + 1)::before,
+.road-try .chess-board span:nth-last-child(-n + 8)::after {
+  position: absolute;
+  color: var(--ink);
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.road-try .chess-board span:nth-child(8n + 1)::before {
+  content: counter(rank);
+  top: 2px;
+  left: 2px;
+}
+
+.road-try .chess-board span:nth-last-child(-n + 8) {
+  counter-increment: file;
+}
+
+.road-try .chess-board span:nth-last-child(8) {
+  counter-increment: rank -1 file;
+}
+
+.road-try .chess-board span:nth-last-child(-n + 8)::after {
+  content: counter(file, lower-alpha);
+  right: 2px;
+  bottom: 2px;
+}
+
+.road-steps {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-3) calc(var(--space-3) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+}
+
+.road-step {
+  --press: on;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--green-deep);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.road-step.is-on {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+
+.road-step svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (min-width: 700px) {
+  .road-sheet.has-board {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .road-info,
+  .road-try {
+    padding: var(--space-5);
+  }
+
+  .road-steps {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 900px) {
+  .road-start {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-5);
+  }
+
+  .road-start legend {
+    margin-bottom: var(--space-3);
+  }
+
+  .road-start > div {
+    grid-template-columns: repeat(3, 168px);
+  }
+
+  .road-start > p {
+    justify-content: flex-start;
+    margin: 0;
+  }
+
+  .road-course {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    gap: var(--space-6);
+    padding: 0 var(--space-5);
+  }
+
+  .road-course:first-child .road-rows {
+    padding-top: var(--space-4);
+  }
+
+  .road-sign {
+    position: sticky;
+    top: 96px;
+    align-self: start;
+    margin: var(--space-5) 0;
+  }
+
+  .road-row {
+    --lane: 240px;
+  }
+
+  .road-row:first-child:not(.is-start) {
+    padding-top: 0;
+  }
+
+  .road-course:first-child .road-row:first-child > .road-strip {
+    clip-path: inset(50% -20px 0);
+  }
+
+  .road-stop .road-text,
+  .road-prize .road-text {
+    max-width: 440px;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .road-stop:hover strong,
+  .road-step:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .road-dot {
+    transition: transform 140ms var(--ease-standard), box-shadow 140ms var(--ease-standard);
+  }
+
+  .road-stop.is-pressed .road-dot {
+    box-shadow: 0 0 0 var(--dot-lip), 0 1px 0 1px var(--ink), inset 0 4px 0 rgb(255 255 255 / 35%);
+    transform: translateY(5px);
+    transition-duration: 60ms;
+  }
+
+  .is-walking .is-walked {
+    clip-path: inset(-14px -20px calc(100% + 14px));
+    transition: clip-path 420ms linear;
+  }
+
+  .is-walking .is-reached > .is-walked {
+    clip-path: inset(-14px -20px -14px);
+  }
+
+  .is-walking .road-row:not(.is-reached) .road-stop:not(.is-pressed) .road-dot {
+    filter: saturate(0.35);
+    transform: scale(0.72);
+  }
+
+  .is-walking .is-reached .road-dot {
+    animation: road-pop 420ms var(--ease-emph) 120ms backwards;
+  }
+
+  .is-walking .road-prize > img {
+    transform: translateY(16px) scale(0.5);
+    transform-origin: 50% 100%;
+    transition: transform 520ms cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+
+  .is-walking .is-reached > img {
+    transform: none;
+  }
+
+  .is-walking .road-team img:last-child {
+    opacity: 0;
+    transform: translateY(-18px);
+    transition: opacity 200ms linear 420ms, transform 360ms var(--ease-emph) 420ms;
+  }
+
+  .is-walking .is-reached .road-team img:last-child {
+    opacity: 1;
+    transform: none;
+  }
+
+  .road-here {
+    animation: road-land 420ms var(--ease-enter) both;
+  }
+
+  .is-walking .road-walker {
+    transition: transform 320ms var(--ease-standard);
+  }
+
+  .road-walker.is-hopping img {
+    animation: road-hop 320ms ease-out;
+  }
+
+  .is-chosen .is-known .road-dot .road-tick {
+    animation: road-tick 380ms var(--ease-emph) var(--wait, 0ms) backwards;
+  }
+
+  .coach-dialog[open] .road-sheet.is-turned {
+    animation: road-turn 200ms var(--ease-enter) both;
+  }
+}
+
+@keyframes road-pop {
+  from {
+    transform: scale(0.72);
+  }
+
+  60% {
+    transform: scale(1.12);
+  }
+}
+
+@keyframes road-land {
+  from {
+    opacity: 0;
+    transform: translateY(-28px);
+  }
+}
+
+@keyframes road-hop {
+  45% {
+    transform: translateY(-20px) rotate(-6deg);
+  }
+}
+
+@keyframes road-tick {
+  from {
+    opacity: 0;
+    transform: scale(2.4) rotate(-20deg);
+  }
+}
+
+@keyframes road-turn {
+  from {
+    opacity: 0.3;
+  }
+}
