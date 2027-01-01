@@ -729,6 +729,7 @@ globalThis.App.rules = (function () {
   const APPLY_MAX_AGE = 12;
 
   const NO_SLOT = "saat-yok";
+  const MEET_FIRST = "Önce tanışma görüşmesi";
   const DAY_CHOICES = [
     { id: "gun-cumartesi", label: "Cumartesi" },
     { id: "gun-pazar", label: "Pazar" },
@@ -867,31 +868,20 @@ globalThis.App.rules = (function () {
     const offer = catalog.find((item) => item.id === (pick && pick.offer));
     if (!offer) return { ok: false, errors: ["seviye"] };
     const wanted = Array.isArray(pick.slots) ? pick.slots : [];
+    if (wanted.indexOf(NO_SLOT) !== -1) return choiceOf(offer, [NO_SLOT], NO_SLOT, "Uygun saat yok");
     if (offer.days.length) {
       const days = offer.days.filter((item) => wanted.indexOf(item.id) !== -1);
       if (!days.length) return { ok: false, errors: ["gun"] };
       return choiceOf(offer, days.map((item) => item.id), "gun", days.map((item) => item.label).join(", "));
     }
     const slots = offer.slots.filter((item) => wanted.indexOf(item.id) !== -1);
-    const none = wanted.indexOf(NO_SLOT) !== -1;
-    if (!none && !slots.length) return { ok: false, errors: ["saat"] };
-    if (none) return choiceOf(offer, [NO_SLOT], NO_SLOT, "Uygun saat yok");
+    if (!slots.length) return { ok: false, errors: ["saat"] };
     const times = slots.map((item) => item.label + (item.full ? " (dolu, haber bekliyor)" : "")).join(", ");
     return choiceOf(offer, slots.map((item) => item.id), slots.every((item) => item.full) ? "sira" : "yer", times);
   }
 
-  const WEEK = ["Cumartesi", "Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma"];
-
-  function timetable(catalog) {
-    const all = catalog.flatMap((offer) => offer.slots.map((slot) => Object.assign({}, slot, { offer: offer.id, name: offer.name, minAge: offer.minAge, maxAge: offer.maxAge, minutes: offer.minutes })));
-    return WEEK.map((day) => ({ day, slots: all.filter((slot) => slot.day === day).sort((a, b) => a.start.localeCompare(b.start)) })).filter((item) => item.slots.length);
-  }
-
-  function pickOffer(catalog, pick, id) {
-    if (!id || id === pick.offer) return pick;
-    const offer = catalog.find((item) => item.id === id);
-    const keepsNone = !pick.offer && offer && !offer.days.length && pick.slots.indexOf(NO_SLOT) !== -1;
-    return { offer: id, slots: keepsNone ? [NO_SLOT] : [] };
+  function lessonDays(first, count) {
+    return Array.from({ length: count }, (item, index) => new Date(Date.parse(first + "T12:00:00Z") + index * 7 * DAY_MS).toISOString().slice(0, 10));
   }
 
   function shortName(name) {
@@ -1021,21 +1011,6 @@ globalThis.App.rules = (function () {
     return list;
   }
 
-  function pickSlot(catalog, pick, id, on) {
-    const now = { offer: (pick && pick.offer) || null, slots: Array.isArray(pick && pick.slots) ? pick.slots : [] };
-    if (id === NO_SLOT) return { offer: now.offer, slots: toggleSlot(now.slots, id, on) };
-    const owner = catalog.find((offer) => offer.id === now.offer && offer.days.some((day) => day.id === id)) || catalog.find((offer) => offer.slots.some((slot) => slot.id === id));
-    if (!owner) return now;
-    if (owner.id !== now.offer) return on ? { offer: owner.id, slots: [id] } : now;
-    return { offer: owner.id, slots: toggleSlot(now.slots, id, on) };
-  }
-
-  function toggleSlot(slots, id, on) {
-    const kept = (slots || []).filter((item) => item !== id && item !== NO_SLOT);
-    if (!on) return kept;
-    return id === NO_SLOT ? [NO_SLOT] : kept.concat([id]);
-  }
-
   function lessonPrice(catalog, offerId) {
     const chosen = catalog.find((item) => item.id === offerId);
     if (chosen) return chosen;
@@ -1086,6 +1061,10 @@ globalThis.App.rules = (function () {
 
   function applyStart(catalog, session) {
     if (session.format === "birebir") return { ok: true, format: "birebir", level: session.profile ? levelFromTest(session.profile) : "bilmiyorum", path: "birebir", text: "Bire bir ders", offer: null, product: "birebir", start: "", times: "" };
+    if (session.format === "tanisma") {
+      const known = catalog.find((offer) => offer.id === (session.choice || {}).offer);
+      return { ok: true, format: "grup", level: known ? known.applyLevel : session.profile ? levelFromTest(session.profile) : "bilmiyorum", path: NO_SLOT, text: MEET_FIRST, offer: null, product: "", start: "", times: "" };
+    }
     const picked = pickLesson(catalog, session.choice);
     if (!picked.ok) return { ok: false };
     return { ok: true, format: "grup", level: picked.choice.applyLevel, path: picked.choice.wish, text: picked.choice.text, offer: picked.choice.offer, product: picked.choice.product, start: picked.choice.start, times: picked.choice.times };
@@ -1093,10 +1072,6 @@ globalThis.App.rules = (function () {
 
   function levelFromTest(profile) {
     return START_LEVELS[startLevel(profile)];
-  }
-
-  function siblingForm(application) {
-    return Object.assign({ name: application.name, phone: formatPhone(application.phone), email: application.email, callTime: application.callTime }, application.callDay ? { callDay: application.callDay } : {});
   }
 
   function applicationFits(application, group, now) {
@@ -1842,7 +1817,7 @@ globalThis.App.rules = (function () {
   function planOffer(offers, session) {
     const byId = (id) => offers.find((offer) => offer.id === id);
     const tested = session.levelProfile ? levelFromTest(session.levelProfile) : null;
-    return byId(session.planOffer) || byId((session.applyDraft || {}).offer) || offers.find((offer) => offer.applyLevel === tested) || offers[0];
+    return byId(session.planOffer) || byId((session.applyDraft || session.applyChoice || {}).offer) || offers.find((offer) => offer.applyLevel === tested) || offers[0];
   }
 
   function levelRunEvents(quiz, answers) {
@@ -1971,9 +1946,9 @@ globalThis.App.rules = (function () {
     APPLY_MAX_NAME,
     checkChild,
     applyStart,
-    siblingForm,
     applyBirthYears,
     NO_SLOT,
+    MEET_FIRST,
     shownOnly,
     lessonCatalog,
     lessonDetail,
@@ -1982,8 +1957,7 @@ globalThis.App.rules = (function () {
     DAY_CHOICES,
     CLUB_COACH,
     pickLesson,
-    timetable,
-    pickOffer,
+    lessonDays,
     shownFaq,
     draftsOn,
     slotCoach,
@@ -2000,8 +1974,6 @@ globalThis.App.rules = (function () {
     keptApplications,
     shortName,
     proof,
-    pickSlot,
-    toggleSlot,
     lessonPrice,
     checkApplication,
     applicationFits,
@@ -3034,6 +3006,15 @@ globalThis.App.ui = (function () {
     return new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(dayKey + "T12:00:00Z"));
   }
 
+  function dayList(days) {
+    const months = new Map();
+    days.forEach((day) => {
+      const [number, month] = dayMonth(day).split(" ");
+      months.set(month, (months.get(month) || []).concat(number));
+    });
+    return Array.from(months, ([month, numbers]) => numbers.join(", ") + " " + month).join(", ");
+  }
+
   function onDayMonth(dayKey) {
     const text = dayMonth(dayKey);
     const back = "aıou".includes(text.match(/[aeıioöuü](?=[^aeıioöuü]*$)/)[0]);
@@ -3322,6 +3303,7 @@ globalThis.App.ui = (function () {
     dayLabel,
     dayMonth,
     onDayMonth,
+    dayList,
     dateTime,
     date,
     time,
@@ -8672,8 +8654,7 @@ globalThis.App.groupUi = (function () {
     root.querySelectorAll("[data-offer]").forEach((link) => {
       link.addEventListener("click", (event) => {
         const offer = link.getAttribute("data-offer");
-        const draft = App.store.session().applyDraft || {};
-        App.store.setSession({ applyFormat: "grup", applyDraft: { offer, slots: draft.offer === offer && Array.isArray(draft.slots) ? draft.slots : [] } });
+        App.store.setSession({ applyFormat: "grup", applyDraft: { offer } });
         if (!link.classList.contains("tap-fill") || App.router.calmMotion()) return;
         event.preventDefault();
         if (link.classList.contains("is-going")) return;
@@ -8691,18 +8672,7 @@ globalThis.App.groupUi = (function () {
     return "en çok " + offer.maxSize + " çocuk";
   }
 
-  const STEPS = [["Seviye", "ana"], ["Saat", "dersler"], ["Ön başvuru", "basvuru"]];
-
-  function stepBar(current, done) {
-    const finished = done || STEPS.map((step, index) => index < current);
-    return "<ol class=\"flow-steps\" aria-label=\"Başvuru adımları\">" + STEPS.map(([label, to], index) => {
-      if (index === current) return "<li aria-current=\"step\"><span><i>" + (index + 1) + "</i>" + label + "</span></li>";
-      if (index < current) return "<li" + (finished[index] ? " class=\"is-done\"" : "") + "><a href=\"#" + to + "\"><i>" + (index + 1) + "</i>" + label + "</a></li>";
-      return "<li><span><i>" + (index + 1) + "</i>" + label + "</span></li>";
-    }).join("") + "</ol>";
-  }
-
-  return { catalog, curriculum, bind, lessonCount, groupSize, stepBar };
+  return { catalog, curriculum, bind, lessonCount, groupSize };
 })();
 
 globalThis.App.sheet = (function () {
@@ -8801,56 +8771,24 @@ globalThis.App = globalThis.App || {};
 
 (function () {
   const App = globalThis.App;
+  const ARROW = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M5 12h14M13 6l6 6-6 6\"/></svg>";
 
-  const messages = {
-    seviye: "Önce seviyeyi seçin.",
-    ders: "Önce kursu seçin.",
-    gun: "En az bir gün işaretleyin.",
-    saat: "En az bir saat işaretleyin ya da uygun saat yok deyin.",
-  };
-
-  function option(kind, name, value, title, note, checked) {
+  function row(offer, slot, chosen) {
     const ui = App.ui;
-    return "<label class=\"pick\"><input type=\"" + kind + "\" name=\"" + name + "\" value=\"" + ui.esc(value) + "\"" + (checked ? " checked" : "") + ">" +
-      "<span><strong>" + ui.esc(title) + "</strong>" + (note ? " <small>" + ui.esc(note) + "</small>" : "") + "</span></label>";
+    const id = slot ? slot.id : App.rules.NO_SLOT;
+    const when = slot ? slot.label : "Gün ve saati birlikte seçeriz";
+    const days = slot ? ui.dayList(App.rules.lessonDays(slot.firstLesson, offer.lessonsPerMonth)) : "";
+    return "<li><a class=\"hour\" href=\"#basvuru\" data-test=\"saat\" data-offer=\"" + ui.esc(offer.id) + "\" data-slot=\"" + ui.esc(id) + "\"" + (chosen ? " aria-current=\"true\"" : "") + ">" +
+      "<span><strong>" + ui.esc(when) + "</strong>" + (days ? " <small>" + ui.esc(days) + "</small>" : "") + "</span>" +
+      (slot && slot.full ? " <em>Dolu, sıraya yazıl</em>" : "") + ARROW + "</a></li>";
   }
 
-  function dayList() {
-    return "<fieldset class=\"lesson-slots lesson-days\" data-days><legend>Uyan günleri işaretleyin, kulüp saat bulsun</legend>" +
-      App.rules.DAY_CHOICES.map((day) => option("checkbox", "slot", day.id, day.label, "", false)).join("") + "</fieldset>";
-  }
-
-  function slotCard(slot) {
+  function course(offer, mine, slots) {
     const ui = App.ui;
-    const first = App.data.home.startShown ? "İlk ders " + ui.dayMonth(slot.firstLesson) : "";
-    const state = slot.full ? "Dolu, sıra var" : "Yer var";
-    const coach = App.rules.slotCoach(slot, App.rules.draftsOn(globalThis.location));
-    return "<label class=\"slot-card\"" + (coach && slot.coachDraft ? " data-coach-draft" : "") + " data-offer=\"" + ui.esc(slot.offer) + "\"><input type=\"checkbox\" name=\"slot\" value=\"" + ui.esc(slot.id) + "\" aria-label=\"" + ui.esc(slot.label + ", " + slot.name + ", " + slot.minAge + "-" + slot.maxAge + " yaş, " + (coach ? coach + ", " : "") + (first ? first + ", " : "") + state) + "\">" +
-      "<span><strong>" + ui.esc(slot.start) + "</strong><b>" + ui.esc(slot.name) + "</b><small>" + slot.minAge + "-" + slot.maxAge + " yaş · " + (coach && !slot.full ? "<em class=\"slot-coach\" data-test=\"saat-antrenor\">" + ui.esc(App.rules.shortName(coach)) + "</em>" : ui.esc(state)) + "</small>" + (first ? "<small>" + ui.esc(first) + "</small>" : "") + "</span></label>";
-  }
-
-  function coachDraft(days) {
-    const drafts = App.rules.draftsOn(globalThis.location);
-    const any = days.some((day) => day.slots.some((slot) => slot.coachDraft && App.rules.slotCoach(slot, drafts)));
-    return any ? "<p class=\"slot-draft\">" + App.ui.draftTag("Antrenör adları taslak") + "</p>" : "";
-  }
-
-  function facts(offer) {
-    return offer.minutes + " dakika · " + App.groupUi.groupSize(offer) + " · " + (offer.type === "ders" ? "" : "ayda ") + offer.lessonsPerMonth + " ders";
-  }
-
-  const NEWCOMER = "8 yaş ve üstü, ilk kez mi başlıyor? Başlangıç'ı seçin. Uygun grubu antrenör söyler.";
-
-  function durations(offers) {
-    const byMinutes = new Map();
-    offers.forEach((offer) => byMinutes.set(offer.minutes, (byMinutes.get(offer.minutes) || []).concat(offer.name)));
-    return Array.from(byMinutes, ([minutes, names]) => names.join(" ve ") + " " + minutes + " dakika").join(", ");
-  }
-
-  function typeSwitch(type) {
-    return "<fieldset class=\"lesson-types\"><legend class=\"sr-only\">Ders türü</legend>" +
-      option("radio", "type", "mufredat", "Grup dersi", "Ay ay ilerler", type === "mufredat") +
-      option("radio", "type", "ders", "Kurs", "Tek konu, 4 ders", type === "ders") + "</fieldset>";
+    const rows = offer.slots.length ? offer.slots : [null];
+    return "<section class=\"hours-course\" data-test=\"kurs\"><h2>" + ui.esc(offer.name) + (mine ? " <span>Seçtiğiniz seviye</span>" : "") + "</h2><ul>" +
+      rows.map((slot) => row(offer, slot, slots.indexOf(slot ? slot.id : App.rules.NO_SLOT) !== -1)).join("") + "</ul>" +
+      (offer.hasDetail ? "<a class=\"lesson-detail-link\" href=\"#dersler/" + ui.esc(offer.id) + "\">İçerik ve ön şart</a>" : "") + "</section>";
   }
 
   App.router.register({
@@ -8859,130 +8797,24 @@ globalThis.App = globalThis.App || {};
     title: "Dersler",
     render(main) {
       const ui = App.ui;
-      const rules = App.rules;
-      const catalog = rules.lessonCatalog(App.data, App.store.now());
-      const saved = App.store.session().applyDraft || App.store.session().applyChoice || {};
-      const chosen = catalog.find((offer) => offer.id === saved.offer) || null;
-      const hasLessons = catalog.some((offer) => offer.type === "ders");
-      let type = hasLessons && (chosen ? chosen.type : saved.type) === "ders" ? "ders" : "mufredat";
-      let pick = { offer: chosen ? chosen.id : null, slots: Array.isArray(saved.slots) ? saved.slots : [] };
-      let filter = chosen && !(saved.all && type === "mufredat") ? chosen.id : "";
-      const typeOf = (id) => catalog.find((offer) => offer.id === id).type;
-      const offerList = (kind) => "<fieldset class=\"lesson-offers\" data-type=\"" + kind + "\"><legend class=\"sr-only\">" + (kind === "ders" ? "Ders" : "Seviye") + "</legend>" +
-        (kind === "ders" ? "" : option("radio", "offer", "", "Hepsi", "", type === kind && !filter)) +
-        catalog.filter((offer) => offer.type === kind).map((offer) => option("radio", "offer", offer.id, offer.name, "", offer.id === filter)).join("") + "</fieldset>";
-      const days = rules.timetable(catalog);
+      const session = App.store.session();
+      const choice = session.applyChoice || {};
+      const level = (session.applyDraft || choice).offer || null;
+      const slots = choice.offer === level && Array.isArray(choice.slots) ? choice.slots : [];
+      const catalog = App.groupUi.catalog();
+      const ordered = catalog.filter((offer) => offer.id === level).concat(catalog.filter((offer) => offer.id !== level));
+      const open = App.rules.enrollmentOpen(App.data.enrollment, App.store.now());
       main.setAttribute("data-state", "dersler");
-      main.innerHTML = App.groupUi.stepBar(1, [Boolean(pick.offer)]) +
-        "<form class=\"lesson-pick\" id=\"lesson-form\" novalidate><div class=\"lesson-main\">" + (App.rules.enrollmentOpen(App.data.enrollment, App.store.now()) ? "<h1>Size uygun saati seçin</h1>" : "<h1>Yeni dönem için sıraya yazılın</h1><p class=\"lesson-newcomer\" data-test=\"kayit-kapali\">Kayıt kapalı. Saatinizi seçin, açılınca yazarız.</p>") + "" +
-        (hasLessons ? typeSwitch(type) + offerList("mufredat") + offerList("ders") : offerList("mufredat")) +
-        "<div class=\"lesson-about\"><p class=\"lesson-facts\" data-test=\"ders-bilgi\"></p><a class=\"lesson-detail-link\" data-detail hidden>İçerik ve ön şart</a></div>" +
-        "<p class=\"lesson-newcomer\" data-test=\"yeni-baslayan\">" + ui.esc(NEWCOMER) + "</p>" +
-        "<div class=\"timetable\" data-test=\"takvim\" style=\"--days:" + days.length + "\">" + days.map((day) =>
-          "<section class=\"timetable-day\" data-test=\"takvim-gun\"><h2>" + ui.esc(day.day) + "</h2>" + day.slots.map(slotCard).join("") + "</section>").join("") + coachDraft(days) + "</div>" + dayList() +
-        "<div class=\"lesson-other\"><span data-none>" + option("checkbox", "slot", rules.NO_SLOT, "Bana uygun saat yok", "", false) + "</span>" +
-        (App.data.privateLesson.open ? "<a class=\"lesson-solo-link\" href=\"#basvuru\" data-solo>Bire bir ders istiyorum</a>" : "") + "</div>" +
-        "<p class=\"lesson-priceline\" data-test=\"fiyat\"><strong data-price-line></strong><small data-price-note></small></p></div>" +
-        "<aside class=\"lesson-summary\" aria-label=\"Özet\" data-fixed-bottom><h2>Özet</h2>" +
-        "<dl class=\"lesson-rows\"><div><dt data-row=\"name\"></dt><dd data-row=\"minutes\"></dd></div><div><dt>Gün ve saat</dt><dd data-row=\"slot\"></dd></div><div><dt data-row=\"count\"></dt><dd class=\"lesson-total\" data-price></dd></div></dl>" +
-        "<p class=\"lesson-chosen\" data-test=\"secim\"></p>" +
-        "<p class=\"form-error lesson-error\" role=\"alert\"></p>" +
-        ui.button("Devam", { type: "submit" }) +
-        "<p class=\"lesson-pay\"></p></aside></form>";
-
-      const form = main.querySelector("#lesson-form");
-      const error = main.querySelector(".lesson-error");
-      const set = (selector, text) => main.querySelectorAll(selector).forEach((node) => {
-        node.textContent = text;
+      main.innerHTML = "<div class=\"hours\"><h1>" + (open ? "Ders saatini seçin" : "Yeni dönem için sıraya yazılın") + "</h1>" +
+        (open ? "" : "<p data-test=\"kayit-kapali\">Kayıt kapalı. Saatinizi seçin, açılınca yazarız.</p>") +
+        "<div class=\"hours-list\" data-test=\"takvim\">" + ordered.map((offer) => course(offer, offer.id === level, slots)).join("") + "</div>" +
+        ui.button("Emin değilim, önce tanışalım", { href: "#basvuru", kind: "ghost", "data-test": "once-tanisma" }) + "</div>";
+      main.querySelectorAll("[data-slot]").forEach((link) => link.addEventListener("click", () => {
+        App.store.setSession({ planOffer: null, applyFormat: "grup", applyDraft: null, applyChoice: { offer: link.getAttribute("data-offer"), slots: [link.getAttribute("data-slot")] } });
+      }));
+      main.querySelector("[data-test=once-tanisma]").addEventListener("click", () => {
+        App.store.setSession({ planOffer: null, applyFormat: "tanisma", applyDraft: null, applyChoice: level ? { offer: level, slots: [] } : null });
       });
-
-      function paint() {
-        const offer = catalog.find((item) => item.id === pick.offer) || null;
-        const shown = catalog.find((item) => item.id === filter) || null;
-        const picked = rules.pickLesson(catalog, pick);
-        const word = type === "ders" ? "Kurs" : "Seviye";
-        const byDay = Boolean(shown && shown.days.length);
-        main.querySelector(".flow-steps li").classList.toggle("is-done", Boolean(pick.offer));
-        const priced = rules.lessonPrice(catalog.filter((item) => item.type === type), pick.offer);
-        const detail = main.querySelector("[data-detail]");
-        const slotText = !picked.ok ? "" : picked.choice.wish === rules.NO_SLOT ? "Uygun saat yok" : offer.slots.concat(offer.days).filter((item) => picked.choice.slots.indexOf(item.id) !== -1).map((item) => item.label).join(", ");
-        const turn = (node, on) => {
-          node.hidden = !on;
-          node.querySelectorAll("input").forEach((input) => {
-            input.disabled = !on;
-          });
-        };
-        main.querySelectorAll("[data-type]").forEach((list) => turn(list, list.getAttribute("data-type") === type));
-        main.querySelectorAll(".slot-card").forEach((card) => {
-          const owner = card.getAttribute("data-offer");
-          turn(card, filter ? owner === filter : type === "mufredat" && typeOf(owner) === type);
-        });
-        main.querySelectorAll(".timetable-day").forEach((day) => {
-          day.hidden = !day.querySelector(".slot-card:not([hidden])");
-        });
-        const draftNote = main.querySelector(".slot-draft");
-        if (draftNote) draftNote.hidden = !main.querySelector("[data-coach-draft]:not([hidden])");
-        turn(main.querySelector("[data-days]"), byDay);
-        turn(main.querySelector("[data-none]"), !byDay && (type === "mufredat" || Boolean(shown)));
-        form.querySelectorAll("[name=slot]").forEach((input) => {
-          input.checked = pick.slots.indexOf(input.value) !== -1 && !input.disabled;
-        });
-        detail.hidden = !(shown && shown.hasDetail);
-        if (!detail.hidden) detail.setAttribute("href", "#dersler/" + shown.id);
-        set("[data-test=ders-bilgi]", shown ? shown.minAge + "-" + shown.maxAge + " yaş · " + facts(shown) : type === "ders" ? "Günleri görmek için kurs seçin." : "Uyan saatlerin hepsini işaretleyin.");
-        set("[data-price]", priced ? ui.money(priced.monthlyKurus) : "");
-        const monthly = Boolean(priced) && priced.type !== "ders";
-        const count = priced ? (monthly ? "Ayda " + priced.lessonsPerMonth + " canlı ders" : App.groupUi.lessonCount(priced)) : "Ücret";
-        const span = monthly ? (offer || shown ? (offer || shown).minutes + " dakika" : durations(catalog.filter((item) => item.type === type))) : "";
-        set("[data-price-line]", priced ? count + ", " + ui.money(priced.monthlyKurus) : "");
-        set("[data-price-note]", (span ? span + ". " : "") + "Şimdi ödeme yok.");
-        set(".lesson-pay", (span && !offer ? span + ". " : "") + "Şimdi ödeme yok.");
-        const start = catalog.find((item) => item.applyLevel === "hic" && item.type === "mufredat");
-        main.querySelector(".lesson-newcomer").hidden = !(type === "mufredat" && start && (!filter || filter === start.id));
-        set("[data-row=name]", offer ? offer.name : word);
-        set("[data-row=minutes]", offer ? offer.minutes + " dakika" : "Seçilmedi");
-        set("[data-row=slot]", slotText || "Seçilmedi");
-        set("[data-row=count]", count);
-        set("[data-test=secim]", slotText ? offer.name + " · " + slotText : (byDay ? "Gün" : "Saat") + " seçilmedi");
-      }
-
-      form.addEventListener("change", (event) => {
-        if (event.target.name === "type") {
-          type = event.target.value;
-          pick = { offer: null, slots: [] };
-          filter = "";
-          form.querySelectorAll("[name=offer]").forEach((input) => {
-            input.checked = type === "mufredat" && input.value === "";
-          });
-        }
-        if (event.target.name === "offer") {
-          filter = event.target.value;
-          pick = rules.pickOffer(catalog, pick, filter);
-        }
-        if (event.target.name === "slot") pick = rules.pickSlot(catalog, pick, event.target.value, event.target.checked);
-        error.textContent = "";
-        App.store.setSession({ planOffer: null, applyDraft: { type, offer: pick.offer, slots: pick.slots, all: !filter } });
-        paint();
-      });
-
-      form.addEventListener("submit", (event) => {
-        event.preventDefault();
-        const result = rules.pickLesson(catalog, pick);
-        if (!result.ok) {
-          error.textContent = messages[result.errors[0] === "seviye" && type === "ders" ? "ders" : result.errors[0]];
-          return;
-        }
-        App.store.setSession({ applyFormat: "grup", applyDraft: null, applyChoice: { offer: result.choice.offer, slots: result.choice.slots } });
-        App.router.go("basvuru");
-      });
-
-      main.querySelectorAll("[data-solo]").forEach((link) => {
-        link.addEventListener("click", () => {
-          App.store.setSession({ applyFormat: "birebir", applyDraft: null, applyChoice: null });
-        });
-      });
-
-      paint();
     },
   });
 })();
@@ -9028,9 +8860,7 @@ globalThis.App = globalThis.App || {};
         "<p class=\"lesson-note\" data-test=\"mufredat-notu\">Grup dersine devam ediyorsanız bu konu orada var. Ayrıca almanız gerekmez." + (detail.withCurriculum ? " " + ui.esc(detail.withCurriculum) : "") + "</p>" +
         "<div class=\"actions\">" + ui.button("Bu kursu seç", { href: "#dersler", "data-test": "dersi-sec" }) + "</div></article>";
       main.querySelector("[data-test=dersi-sec]").addEventListener("click", () => {
-        const session = App.store.session();
-        const now = session.applyDraft || session.applyChoice || {};
-        App.store.setSession({ applyDraft: { type: lesson.type, offer: lesson.id, slots: now.offer === lesson.id ? now.slots : [] } });
+        App.store.setSession({ applyDraft: { offer: lesson.id } });
       });
     },
   });
@@ -9583,7 +9413,7 @@ globalThis.App = globalThis.App || {};
     const facts = home.facts.map((fact) =>
       "<li><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\">" + FACT_ICONS[fact.icon] + "</svg>" +
       "<strong>" + ui.esc(fact.value || "En çok " + offer.maxSize + " çocuk") + "</strong></li>").join("");
-    return App.groupUi.stepBar(0) + "<section class=\"home-first\" data-test=\"ilk-ekran\"><div class=\"home-intro\"><div class=\"home-hero\" data-test=\"baslik\"><img class=\"home-art\" src=\"" + ui.esc(home.art) + "\" alt=\"\" width=\"337\" height=\"400\"><h1>" + ui.esc(home.title) + "</h1></div>" +
+    return "<section class=\"home-first\" data-test=\"ilk-ekran\"><div class=\"home-intro\"><div class=\"home-hero\" data-test=\"baslik\"><img class=\"home-art\" src=\"" + ui.esc(home.art) + "\" alt=\"\" width=\"337\" height=\"400\"><h1>" + ui.esc(home.title) + "</h1></div>" +
       "<ul class=\"home-facts\" data-test=\"etiketler\">" + facts + "</ul></div>" +
       "<div class=\"home-ask\" role=\"group\" aria-labelledby=\"home-ask\"><h2 id=\"home-ask\">" + ui.esc(home.question) + "</h2><ul class=\"home-answers\">" + answers + "</ul>" +
       "<a class=\"home-test tap-fill\" href=\"#seviye\" data-test=\"seviye-git\"><span><strong>" + ui.esc(home.test.title) + "</strong> <small>" + ui.esc(home.test.note) + "</small></span>" +
@@ -9677,12 +9507,12 @@ globalThis.App = globalThis.App || {};
 
   function summaryBox(begin, button, wide) {
     const ui = App.ui;
-    const priced = begin.format === "grup" ? App.rules.lessonPrice(App.groupUi.catalog(), begin.offer) : null;
+    const priced = begin.offer ? App.rules.lessonPrice(App.groupUi.catalog(), begin.offer) : null;
     return "<aside class=\"lesson-summary apply-summary\" aria-label=\"Özet\" data-fixed-bottom><h2>Özet</h2>" +
       "<dl class=\"lesson-rows\"><div><dt>Ders</dt><dd data-test=\"ozet-ders\">" + ui.esc(begin.text) + "</dd></div>" + wide +
       (priced ? "<div><dt>" + App.groupUi.lessonCount(priced) + "</dt><dd class=\"lesson-total\">" + ui.money(priced.monthlyKurus) + "</dd></div>" : "") + "</dl>" +
       "<p class=\"form-error apply-send-error\" data-send-error role=\"alert\"></p>" +
-      "<p class=\"apply-promise\" data-test=\"soz\">Şimdi ödeme yok. Antrenör bir iş günü içinde arar." + (begin.format === "grup" ? "" : " Ders saatini aramada birlikte seçeriz.") + "</p>" +
+      "<p class=\"apply-promise\" data-test=\"soz\">Şimdi ödeme yok. Antrenör bir iş günü içinde arar." + (begin.offer ? "" : " Ders saatini aramada birlikte seçeriz.") + "</p>" +
       ui.button(button, { type: "submit", "data-test": "gonder" }) + "</aside>";
   }
 
@@ -9759,8 +9589,7 @@ globalThis.App = globalThis.App || {};
       const years = rules.applyBirthYears(App.store.now());
       const profile = App.levelUi.profile();
       main.setAttribute("data-state", "basvuru");
-      main.innerHTML = App.groupUi.stepBar(2, begin.format === "grup" ? null : [false, false]) +
-        "<form class=\"lesson-pick apply-form\" id=\"apply-form\" novalidate><div class=\"lesson-main\">" + chosenLine(begin) +
+      main.innerHTML = "<form class=\"lesson-pick apply-form\" id=\"apply-form\" novalidate><div class=\"lesson-main\">" + chosenLine(begin) +
         "<h1>Çocuğunuzu tanıyalım</h1><p class=\"apply-why\">" + (begin.format === "grup" ? "Grubu yaşına göre kurarız." : "Dersi yaşına göre hazırlarız.") + " Soyadı gerekmez.</p>" +
         input("childName", "Çocuğunuzun adı", textInput("childName", saved.childName, "autocomplete=\"off\" maxlength=\"" + rules.APPLY_MAX_CHILD + "\" placeholder=\"Yalnız adı\""), "") +
         input("birthYear", "Doğum yılı", "<select id=\"apply-birthYear\" name=\"birthYear\" aria-describedby=\"apply-birthYear-note\"><option value=\"\">Seçin</option>" +
@@ -9769,7 +9598,7 @@ globalThis.App = globalThis.App || {};
         "<p class=\"apply-note\" id=\"apply-consent-note\" data-hint=\"\" aria-live=\"polite\"></p></div>" +
         "<h2 class=\"apply-part\">Sizi nereden arayalım?</h2><p class=\"apply-why\" data-test=\"tanisma\">Antrenör 10 dakikalık ücretsiz tanışma için arar.</p>" +
         input("name", "Adınız soyadınız", textInput("name", saved.name, "autocomplete=\"name\" maxlength=\"" + rules.APPLY_MAX_NAME + "\""), "") +
-        input("phone", "Cep telefonunuz", textInput("phone", saved.phone, "type=\"tel\" autocomplete=\"tel\" inputmode=\"tel\" placeholder=\"05xx xxx xx xx\""), begin.format === "grup" ? "Ödeme bağlantısını buraya yollarız." : "Antrenör bu numaradan arar.") +
+        input("phone", "Cep telefonunuz", textInput("phone", saved.phone, "type=\"tel\" autocomplete=\"tel\" inputmode=\"tel\" placeholder=\"05xx xxx xx xx\""), begin.offer ? "Ödeme bağlantısını buraya yollarız." : "Antrenör bu numaradan arar.") +
         input("email", "E-posta adresiniz", textInput("email", saved.email, "type=\"email\" autocomplete=\"email\" inputmode=\"email\" maxlength=\"" + rules.APPLY_MAX_EMAIL + "\" placeholder=\"ornek@eposta.com\""), "Giriş açılınca profilinize bu adresle girersiniz.") +
         "<fieldset class=\"apply-call\"><legend>Hangi gün arayalım? (isteğe bağlı)</legend>" +
         rules.APPLY_CALL_DAYS.map((id) => "<label class=\"pick\"><input type=\"radio\" name=\"callDay\" value=\"" + id + "\"" + (saved.callDay === id ? " checked" : "") + "><span><strong>" + dayLabels[id] + "</strong></span></label>").join("") + "</fieldset>" +
@@ -9811,6 +9640,7 @@ globalThis.App = globalThis.App || {};
           if (sent.ok && sameForm(values)) App.store.setSession({ applyForm: null });
           if (left) return;
           if (sent.ok) {
+            justSent = true;
             App.router.go("basvuru-alindi");
             return;
           }
@@ -9831,34 +9661,43 @@ globalThis.App = globalThis.App || {};
 
   function payStep(application) {
     if (application.path === "sira" && !enrolling()) return "Yeni dönem açılınca yazarız.";
+    if (application.group === App.rules.MEET_FIRST) return "Kurs ve saat belirlenir, ödersiniz";
     if (application.path === App.rules.NO_SLOT) return "Uygun saat bulunca yazarız.";
     return application.format === "birebir" ? "Gün ve saat belirlenir, ödersiniz" : "Ödeme bağlantısı gelir, ödersiniz";
   }
 
   function applicationCard(application) {
     const ui = App.ui;
-    const start = App.data.home.startShown && application.format === "grup" ? App.rules.firstStart(App.groupUi.curriculum()) : null;
-    return "<section class=\"apply-card\" aria-label=\"" + ui.esc(application.childName || "Çocuğunuz") + "\"><p class=\"apply-card-head\"><strong data-test=\"cocuk\">" + ui.esc(application.childName || "Çocuğunuz") + "</strong></p>" +
+    const start = firstLesson(application);
+    const child = ui.esc(application.childName || "Çocuğunuz");
+    return "<section class=\"apply-card\" aria-label=\"" + child + "\"><p class=\"apply-card-head\"><strong data-test=\"cocuk\">" + child + "</strong></p>" +
       "<p data-test=\"ozet\">" + ui.esc(summary(application)) + "</p>" +
-      "<ol class=\"apply-next\"><li class=\"is-done\">Başvuru alındı</li><li>Antrenör arar<small>1 iş günü içinde</small><small>10 dakika, ücretsiz</small></li>" +
-      "<li>" + payStep(application) + "</li><li>İlk ders" + (start ? "<small>" + ui.esc(ui.dayMonth(start)) + "</small>" : "") + "</li></ol>" +
+      "<ol class=\"apply-next\"><li class=\"is-done\">Başvuru alındı</li>" +
+      "<li class=\"is-now\"><em>Sırada</em> Antrenör sizi arar <small>1 iş günü içinde. 10 dakika, ücretsiz.</small></li>" +
+      "<li>" + payStep(application) + "</li><li class=\"is-goal\">İlk ders" + (start ? " <small>" + ui.esc(start) + "</small>" : "") + "</li></ol>" +
       "<p class=\"mvp-quiet\" data-test=\"odeme-yok\">Şimdi ödeme yok.</p></section>";
   }
 
-  function nextActions(main, application) {
-    const ui = App.ui;
-    main.querySelector("[data-next]").innerHTML = ui.button("WhatsApp'tan yazın", { href: App.data.club.contact.whatsappHref, target: "_blank", rel: "noopener" }) +
-      ui.button("Kardeşi için de başvur", { href: "#dersler", kind: "ghost", "data-test": "kardes" });
-    main.querySelector("[data-test=kardes]").addEventListener("click", () => {
-      App.store.setSession({ applyForm: App.rules.siblingForm(application), applyFormat: null, applyDraft: null, applyChoice: null });
-    });
+  function firstLesson(application) {
+    if (application.path !== "yer") return "";
+    const offer = App.groupUi.catalog().find((item) => item.name === application.start);
+    const slot = offer && offer.slots.find((item) => item.label === application.times);
+    return slot ? App.ui.dayLabel(slot.firstLesson) + ", " + slot.start : "";
+  }
+
+  let justSent = false;
+
+  function writeUs() {
+    return "<div class=\"actions actions-center\">" + App.ui.button("WhatsApp'tan yazın", { href: App.data.club.contact.whatsappHref, target: "_blank", rel: "noopener" }) + "</div>";
   }
 
   function showSent(main, application) {
+    const fresh = justSent;
+    justSent = false;
     main.setAttribute("data-state", "basvuru:alindi");
-    main.innerHTML = "<div class=\"mvp-done\" data-test=\"basvuru-alindi\"><h1>Başvurunuz alındı</h1>" + applicationCard(application) +
-      "<p class=\"profile-ready\" data-test=\"profil-hazir\">Profiliniz de açıldı. <a href=\"#profil\">Profilime git</a></p><div class=\"actions actions-center\" data-next></div></div>";
-    nextActions(main, application);
+    main.innerHTML = "<div class=\"mvp-done sent" + (fresh ? " is-fresh" : "") + "\" data-test=\"basvuru-alindi\"><header class=\"sent-hero\"><img src=\"img/piyon/karakter/piyon.png\" alt=\"\" width=\"118\" height=\"140\"><div><h1>Başvurunuz alındı</h1><p>İlk hamle tamam!</p></div></header>" + applicationCard(application) +
+      writeUs() + "<p class=\"profile-ready\" data-test=\"profil-hazir\">Profiliniz de açıldı. <a href=\"#profil\">Profilime git</a></p></div>";
+    if (fresh && App.fx) App.fx.confetti(main.querySelector(".sent-hero img"));
   }
 
   function showProfile(main, applications) {
@@ -9869,8 +9708,7 @@ globalThis.App = globalThis.App || {};
     main.innerHTML = "<div class=\"mvp-done profile\" data-test=\"profil\"><h1>Merhaba" + (last.name ? " " + ui.esc(last.name.trim().split(/\s+/)[0]) : "") + "</h1>" +
       "<h2>" + (applications.length > 1 ? "Çocuklarınız" : "Çocuğunuz") + "</h2>" + applications.map(applicationCard).join("") +
       "<h2>Bilgileriniz</h2><dl class=\"profile-rows\" data-test=\"profil-bilgi\">" + rows.map((row) => "<div><dt>" + row[0] + "</dt><dd>" + ui.esc(row[1]) + "</dd></div>").join("") + "</dl>" +
-      "<p class=\"mvp-quiet\">Profiliniz başvurunuzla açıldı. Şimdilik yalnız bu cihazda görünür.</p><div class=\"actions actions-center\" data-next></div></div>";
-    nextActions(main, last);
+      "<p class=\"mvp-quiet\">Profiliniz başvurunuzla açıldı. Şimdilik yalnız bu cihazda görünür.</p>" + writeUs() + "</div>";
   }
 
   App.router.register({

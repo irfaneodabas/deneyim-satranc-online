@@ -1,9 +1,9 @@
 .btn,
 .home-answer,
 .home-test,
+.hour,
 .slot,
 .pick,
-.slot-card,
 button.coach,
 .coach-close,
 .menu-toggle,
@@ -27,13 +27,12 @@ main .btn,
 }
 
 .home-answer,
-.slot-card,
+.hour,
 .pick,
 .quiz-options .slot {
   --lip: 3px;
 }
 
-.slot-card input:checked + span,
 .pick input:checked + span,
 .quiz-options .slot:has(input:checked) {
   --lip: 4px;
@@ -59,9 +58,9 @@ button.coach {
   .btn,
   .home-answer,
   .home-test,
+  .hour,
   .slot,
   .pick,
-  .slot-card,
   button.coach,
   .coach-close,
   .menu-toggle,
@@ -69,11 +68,11 @@ button.coach {
     -webkit-tap-highlight-color: transparent;
   }
 
-  :is(.btn, .home-answer, .home-test, .slot, button.coach, .coach-close, .menu-toggle, .faq summary, .pick > span, .slot-card > span) {
+  :is(.btn, .home-answer, .home-test, .hour, .slot, button.coach, .coach-close, .menu-toggle, .faq summary, .pick > span) {
     transition: transform 140ms var(--ease-standard), box-shadow 140ms var(--ease-standard), background-color 140ms var(--ease-standard), border-color 140ms var(--ease-standard), color 140ms var(--ease-standard);
   }
 
-  :is(.btn, .home-answer, .home-test, .slot, button.coach, .coach-close, .menu-toggle, .faq summary):is(:hover, .is-pressed)::after {
+  :is(.btn, .home-answer, .home-test, .hour, .slot, button.coach, .coach-close, .menu-toggle, .faq summary):is(:hover, .is-pressed)::after {
     content: "";
     position: absolute;
     inset: -8px 0;
@@ -85,16 +84,16 @@ button.coach {
 }
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  :is(.btn, .home-answer, .home-test, .slot, button.coach, .coach-close, .menu-toggle, .faq summary):not(:disabled, [aria-disabled="true"]):hover,
-  :is(.pick, .slot-card):hover > input:enabled + span {
+  :is(.btn, .home-answer, .home-test, .hour, .slot, button.coach, .coach-close, .menu-toggle, .faq summary):not(:disabled, [aria-disabled="true"]):hover,
+  .pick:hover > input:enabled + span {
     box-shadow: 0 calc(var(--lip) + 2px) 0 var(--lip-ink);
     transform: translateY(-2px);
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :is(.btn, .home-answer, .home-test, .slot, button.coach, .coach-close, .menu-toggle, .faq summary):not(:disabled, [aria-disabled="true"]).is-pressed,
-  :is(.pick, .slot-card).is-pressed > input:enabled + span {
+  :is(.btn, .home-answer, .home-test, .hour, .slot, button.coach, .coach-close, .menu-toggle, .faq summary):not(:disabled, [aria-disabled="true"]).is-pressed,
+  .pick.is-pressed > input:enabled + span {
     box-shadow: 0 0 0 var(--lip-ink);
     transform: translateY(max(var(--lip), 2px));
     transition-duration: 60ms;
