@@ -2079,7 +2079,7 @@ globalThis.App.data = (function () {
       phone: "0224 240 0 240",
       phoneHref: "tel:+902242400240",
       whatsapp: "0537 475 37 57",
-      whatsappHref: "https://wa.me/905374753757",
+      whatsappHref: "https://wa.me/905374753757?text=Merhaba%2C%20siteden%20yaz%C4%B1yorum.",
       email: "deneyimsatranc@gmail.com",
       instagram: "instagram.com/deneyimsatranc",
       instagramHref: "https://instagram.com/deneyimsatranc",
@@ -3913,6 +3913,11 @@ globalThis.App.router = (function () {
     globalThis.App.store.sweep();
     const hash = current() || home(globalThis.App.store.session().role);
     const closed = globalThis.App.shell.mvp;
+    if (closed && hash === "tanisalim") {
+      globalThis.App.store.setSession({ planOffer: null, applyFormat: "tanisma", applyDraft: null, applyChoice: null });
+      globalThis.location.replace("#basvuru");
+      return;
+    }
     const alias = Object.hasOwn(aliases, hash) ? aliases[hash] : null;
     if (alias && !closed) {
       globalThis.location.replace("#" + alias);
@@ -9321,12 +9326,15 @@ globalThis.App.homeParts = (function () {
       shown += 1;
       tip = document.createElement("a");
       tip.className = "nudge" + (under ? " is-under" : "");
-      tip.href = "#dersler";
+      tip.href = "#basvuru";
       tip.setAttribute("data-test", "karar-oku");
       tip.innerHTML = "<strong>Kararsız mısınız?</strong><span>10 dakika ücretsiz tanışın</span><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 3v16M5 12l7 7 7-7\"/></svg>";
       tip.style.right = Math.max(12, document.documentElement.clientWidth - box.right) + "px";
       if (under) tip.style.top = box.bottom + 8 + "px";
       else tip.style.bottom = innerHeight - box.top + 8 + "px";
+      tip.addEventListener("click", () => {
+        App.store.setSession({ planOffer: null, applyFormat: "tanisma", applyDraft: null, applyChoice: null });
+      });
       main.append(tip);
       button.classList.add("is-nudged");
     };
@@ -9336,7 +9344,9 @@ globalThis.App.homeParts = (function () {
       moves.forEach((name) => removeEventListener(name, wait));
       removeEventListener("hashchange", stop);
     };
-    const wait = () => {
+    const reachingTip = (event) => Boolean(tip && event && (event.type === "pointermove" || tip.contains(event.target)));
+    const wait = (event) => {
+      if (reachingTip(event)) return;
       if (!main.contains(prices)) {
         stop();
         return;
@@ -9460,7 +9470,7 @@ globalThis.App = globalThis.App || {};
   App.router.register({
     name: "ana",
     role: "genel",
-    title: "Online satranç dersi",
+    title: "Çocuklar için online satranç dersi",
     render(main) {
       const ui = App.ui;
       const group = App.data.firstGroup;
@@ -9505,9 +9515,11 @@ globalThis.App = globalThis.App || {};
 
   const sendLabel = () => (enrolling() ? "Başvuruyu gönder" : "Sıraya yazıl");
 
+  const priceOf = (begin) => (begin.offer ? App.rules.lessonPrice(App.groupUi.catalog(), begin.offer) : null);
+
   function summaryBox(begin, button, wide) {
     const ui = App.ui;
-    const priced = begin.offer ? App.rules.lessonPrice(App.groupUi.catalog(), begin.offer) : null;
+    const priced = priceOf(begin);
     return "<aside class=\"lesson-summary apply-summary\" aria-label=\"Özet\" data-fixed-bottom><h2>Özet</h2>" +
       "<dl class=\"lesson-rows\"><div><dt>Ders</dt><dd data-test=\"ozet-ders\">" + ui.esc(begin.text) + "</dd></div>" + wide +
       (priced ? "<div><dt>" + App.groupUi.lessonCount(priced) + "</dt><dd class=\"lesson-total\">" + ui.money(priced.monthlyKurus) + "</dd></div>" : "") + "</dl>" +
@@ -9517,7 +9529,9 @@ globalThis.App = globalThis.App || {};
   }
 
   function chosenLine(begin) {
-    return "<p class=\"mvp-chosen\" data-test=\"secilen-ders\"><strong>" + App.ui.esc(begin.text) + "</strong><a href=\"#dersler\">Değiştir</a></p>";
+    const priced = priceOf(begin);
+    return "<p class=\"mvp-chosen\" data-test=\"secilen-ders\"><span><strong>" + App.ui.esc(begin.text) + "</strong>" +
+      (priced ? "<span class=\"chosen-price\" data-test=\"secilen-fiyat\">" + App.groupUi.lessonCount(priced) + ", " + App.ui.money(priced.monthlyKurus) + "</span>" : "") + "</span><a href=\"#dersler\">Değiştir</a></p>";
   }
 
   function remember(form) {
@@ -9864,7 +9878,7 @@ globalThis.App.panel = (function () {
     const last = past.map((lesson) => Boolean(lesson.learned || lesson.home)).lastIndexOf(true);
     return past.map((lesson, index) => {
       const badge = lesson.attended ? good("Alındı ✓") : warn("Katılmadı");
-      const notes = noteLines(lesson, [lesson.attended ? "Ne öğrendi" : "Derste ne işlendi", "Evde denesin"]);
+      const notes = noteLines(lesson, [lesson.attended ? "Ne çalıştı" : "Derste ne işlendi", "Evde denesin"]);
       const title = lesson.topic || "Ders";
       return notes ? row(title, dayHour(lesson.startsAt), badge, notes, "data-test=\"alinan-ders\"" + (index === last ? " open" : ""))
         : "<div class=\"panel-row is-plain\"><span><strong>" + esc(title) + "</strong><small>" + esc(dayHour(lesson.startsAt)) + "</small></span>" + badge + "</div>";
@@ -9892,7 +9906,7 @@ globalThis.App.panel = (function () {
     return "<form class=\"panel-card\" data-record=\"" + esc(lesson.id) + "\" data-test=\"ders-sonu\"><h2>" + esc(shortDay(lesson.startsAt)) + " dersinin notunu yazın</h2><p class=\"panel-line\">" + esc([lesson.group, lesson.topic ? "Konu: " + lesson.topic : ""].filter(Boolean).join(" · ")) + "</p>" +
       "<fieldset class=\"panel-absent\"><legend>Derse kim gelmedi? Adına dokunun.</legend>" + lesson.children.map((child) =>
         "<label class=\"pick\"><input type=\"checkbox\" name=\"absent\" value=\"" + esc(child.id) + "\"" + (lesson.absent.indexOf(child.id) !== -1 ? " checked" : "") + "><span><strong>" + esc(child.name) + "</strong></span></label>").join("") + "</fieldset>" +
-      "<label class=\"panel-field\">Ne öğrendiler?<textarea name=\"learned\" rows=\"2\" maxlength=\"300\">" + esc(lesson.learned) + "</textarea></label>" +
+      "<label class=\"panel-field\">Ne çalıştınız?<textarea name=\"learned\" rows=\"2\" maxlength=\"300\">" + esc(lesson.learned) + "</textarea></label>" +
       "<label class=\"panel-field\">Evde ne denesinler?<textarea name=\"home\" rows=\"2\" maxlength=\"300\">" + esc(lesson.home) + "</textarea></label>" +
       "<p class=\"panel-line\">Veli bu notu aynen okur.</p><p class=\"form-error\" data-error role=\"alert\"></p><button type=\"submit\" class=\"btn btn-primary panel-main\">Kaydet</button></form>";
   }
